@@ -1,6 +1,6 @@
-# Development, localization and packaging
+# Development and packaging (web only)
 
-Stagebook uses plain JavaScript, CSS and HTML. Python builds a single offline HTML application. No frontend packages, server or online assets are required at runtime.
+Stagebook uses plain JavaScript, CSS and HTML. Python builds a single offline HTML application. No frontend packages, server or online assets are required at runtime. This tree ships the web edition only; the UI is fixed to Simplified Chinese.
 
 ## Build and check
 
@@ -22,28 +22,24 @@ Open `dist/走台本.html` after building. Edit `src`, not the generated HTML. T
 - `practice.js` and `practice.css`: lyric-focused singing, personal roles, explicit attribution and pickup loops.
 - `rehearsal.js`: edition labels, optional production history and selected rehearsal notes sheets.
 - `io.js`: folder access, ZIPs, embedded audio and draft recovery.
-- `i18n.js` and `locales`: interface translation, preferences and localized help.
-- `index.html` and `style.css`: base layout, controls and language-aware wrapping.
+- `i18n.js` and `locales/help.zh-CN.txt`: fixed Simplified Chinese UI helpers and help text.
+- `index.html` and `style.css`: base layout and controls.
 - `design.css` and `appearance.js`: the visual system, responsive workspace and browser-only appearance preference.
 
 Application version 9.3.0 is separate from the production data format, which remains `stagebook-library` version 1.
 
-## Localization
+## Interface language
 
-English and Traditional Chinese catalogs are JSON files in `src/locales`. Simplified Chinese UI literals are the source messages. `tr` handles literal UI strings; the `ui` template tag translates static fragments before inserting opaque values. Never translate a completed string containing user-supplied text. Keep all numbered placeholders and file paths unchanged.
-
-Static controls declare `data-i18n` and localized attribute keys. Language changes refresh generated panels and language-sensitive caches without editing the production or adding Undo entries. Add a locale through the supported-language list, catalog build inputs, selector and tests; do not add network translation calls.
-
-Review terminology in context. Test long labels, plural/count wording, ARIA labels, dialog sizes, menus, empty states and existing user text that happens to equal a UI label. Keep timecode notation unambiguous and use the selected locale for human-readable dates.
+The UI is locked to Simplified Chinese. `tr` and the `ui` template tag keep numbered placeholders and insert production names, lyric text and notes as opaque values. Do not add translation catalogs or a language selector.
 
 ## Release packaging
 
 ```sh
-python3 package_show.py dist release-build Stagebook-v10.1.0-offline.zip --neat --english
+python3 package_show.py dist release-build Stagebook-v10.1.0-offline.zip --neat
 python3 validate.py release-build/演出资料
 ```
 
-The output folder must be new or empty. Preserve the source data. English release packages contain “Stagebook.html” and “演出资料”; the latter contains editable data and technical documentation. The corresponding source archive in its technical folder includes LICENSE. The full GPL text is also embedded in the HTML and preserved by subsequent app exports.
+The output folder must be new or empty. Preserve the source data. Offline packages contain “Stagebook.html” / “走台本.html” and “演出资料”. The corresponding source archive in its technical folder includes LICENSE. The full GPL text is also embedded in the HTML and preserved by subsequent app exports.
 
 Distribute the complete corresponding source as `Stagebook-v10.1.0-source.zip` alongside the offline asset. Include source, build scripts, generic examples, documentation and license; exclude generated output and private production material.
 
@@ -51,7 +47,7 @@ Distribute the complete corresponding source as `Stagebook-v10.1.0-source.zip` a
 
 The automated suites cover geometry, timing, media state, file round trips, lyrics, playback context, editing, deletion continuity and localization. Audio readiness is simulated; byte-preserving round trips do not replace real browser decoding or listening.
 
-For interface changes, use your own independent test browser. Exercise seek, insert, drag, notes, independent timing, language switching, deletion, Undo/Redo, export and reopen. Do not use someone else's working session. Complete mobile editing and every browser/OS combination are not yet verified.
+For interface changes, use your own independent test browser. Exercise seek, insert, drag, notes, independent timing, deletion, Undo/Redo, export and reopen. Do not use someone else's working session.
 
 Production manifests may contain an optional `workspace` object with `showId` and `songId`, used only to reopen the selected production and song. Older packages without it remain supported; production content and timing format remain version 1.
 

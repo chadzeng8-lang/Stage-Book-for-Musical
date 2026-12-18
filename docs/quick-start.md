@@ -7,7 +7,7 @@ Extract the package and open “Stagebook.html”. The “演出资料” folder
 Use Save (⌘ / Ctrl + S) to download a durable package, or write to a connected folder when the browser supports it. Browser recovery drafts do not replace saving a file. Share with cast exports blocking, lyrics and connected audio together.
 
 INTERFACE LANGUAGE
-Open **⋯ → Interface language** to choose English, Simplified Chinese, Traditional Chinese, Japanese, or Spanish. The choice is remembered in this browser and included in exported HTML. A viewer's own saved preference takes priority. Switching language keeps the playhead, view and selection; it does not translate character names, lyrics or notes.
+The web UI is fixed to Simplified Chinese.
 
 IN-APP HELP
 Open **Quick guide → Start the tutorial** for a walkthrough, or use **Find a feature** to locate a command. Supported controls show short animated demonstrations on hover or keyboard focus. Change this and keyboard focus preferences in **⋯ → Workflow preferences**. The [FAQ](../README.md#faq) shows the import, A/B loop, and cast sharing controls.

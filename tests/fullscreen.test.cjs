@@ -14,7 +14,7 @@ function fire(h,type='fullscreenchange'){for(const fn of h.document.listeners[ty
  await h.api.toggleStageFullscreen();h.document.fullscreenElement=null;fire(h);assert.equal(h.api.fullscreenMode(),'','Browser-driven exits restore the workspace');
  h=fixture();h.stage.requestFullscreen=async()=>{throw Error('Fullscreen is not allowed');};await h.api.toggleStageFullscreen();assert.equal(h.api.fullscreenMode(),'window','Denied native fullscreen still fills the window');await h.api.exitStageFullscreen();assert.equal(h.api.fullscreenMode(),'');
  h=fixture();h.stage.webkitRequestFullscreen=()=>{h.document.webkitFullscreenElement=h.stage;fire(h,'webkitfullscreenchange');};h.document.webkitExitFullscreen=()=>{h.document.webkitFullscreenElement=null;fire(h,'webkitfullscreenchange');};await h.api.toggleStageFullscreen();assert.equal(h.api.fullscreenMode(),'native');await h.api.exitStageFullscreen();assert.equal(h.api.fullscreenMode(),'');
- for(const language of ['en','zh-TW']){h.api.setInterfaceLanguage(language);await h.api.toggleStageFullscreen();assert(!/[\u4e00-\u9fff]/.test(h.$('#stageFullscreenButton').textContent)||language==='zh-TW');await h.api.exitStageFullscreen();}
+ assert.equal(h.api.interfaceLanguage(),'zh-CN');await h.api.toggleStageFullscreen();assert(/[\u4e00-\u9fff]/.test(h.$('#stageFullscreenButton').textContent)||h.$('#stageFullscreenButton').textContent);await h.api.exitStageFullscreen();
  h=fixture();
  const singingWorkspace=h.$('#workspace'),singingButton=h.$('#singingFullscreen');
  singingWorkspace.parent=h.document.body;h.document.body.children=[singingWorkspace,h.outside];

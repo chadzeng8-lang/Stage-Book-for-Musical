@@ -43,7 +43,7 @@ dependency. Preserve operation when the HTML is opened from disk.
 | Versions, rehearsal notes, handoffs and printable sheets | `src/rehearsal.js`, `src/io.js` |
 | Import, export, folders, embedded assets and recovery drafts | `src/io.js`, `package_show.py`, `validate.py` |
 | Help and user guidance | `src/human.js`, `src/index.html`. Builds with interactive help use `src/onboarding.js`. |
-| Interface language, keyboard labels and responsive layout | `src/i18n.js`, `src/locales/`, `src/index.html`, `src/design.css` |
+| Fixed Simplified Chinese UI, keyboard labels and responsive layout | `src/i18n.js`, `src/locales/help.zh-CN.txt`, `src/index.html`, `src/design.css` |
 
 ## State and playback
 
@@ -110,13 +110,11 @@ save controls so the user can choose when to apply them. Keep `tutorialSteps`
 focused on controls that are available for the current song or provide a
 usable fallback. Verify that exiting help restores usable keyboard focus.
 
-Simplified Chinese UI text is the source. Use `tr()`, the `ui` template tag and
-`data-i18n` attributes for interface text. Keep numbered placeholders, and
-insert production names, lyric text and notes as opaque escaped values. Add a
-locale to the selector, supported-language list, build inputs and relevant
-tests. Review theater terminology in context and test long labels at narrow
-widths. Keep language switching independent of playback, selection and
-production data.
+The interface is fixed to Simplified Chinese. Use `tr()`, the `ui` template tag
+and `data-i18n` attributes for interface text. Keep numbered placeholders, and
+insert production names, lyric text and notes as opaque escaped values. Do not
+add other UI languages, language selectors, or translation catalogs. Review
+theater terminology in context and test long labels at narrow widths.
 
 ## Debugging prompts you can adapt
 
@@ -129,10 +127,9 @@ production data.
 - **Lyric-linked cue.** “Add a lighting cue tied to a lyric, move the lyric, then
   remove it. Check the timeline, countdown, fallback time and drawing after
   reopening. Run `node tests/reminder.test.cjs`.”
-- **Language or help regression.** “Switch languages with a song selected. At a
-  narrow width, find a feature by a natural synonym, reveal its control and
-  start and exit the tutorial. Check accessibility labels and unchanged
-  production data. Run `node tests/i18n.test.cjs`.”
+- **Help regression.** “At a narrow width, find a feature by a natural synonym,
+  reveal its control and start and exit the tutorial. Check accessibility labels
+  and unchanged production data. Run `node tests/i18n.test.cjs`.”
 
 Keep production soundtracks, full lyrics, recovery drafts and personal paths
 out of the source tree. Use synthetic fixtures or the project's public examples.

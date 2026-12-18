@@ -62,21 +62,9 @@ function modeGuideDialog(){
  $('#dialogBody').querySelector('button')?.focus();
 }
 function setInterfaceLanguage(language){
- const previous=StageI18n.language;if(language===previous)return;
- const savedStatus=$('#saveState').textContent,savedToast=$('#toast').textContent;
- const scrolls=['#leftContent','#rightPanel','#inspector','#bottomContent','#lyricsList'].map(id=>({id,top:$(id).scrollTop,left:$(id).scrollLeft}));
- if(!StageI18n.setLanguage(language))return;
- audioError=StageI18n.retranslateStatus(audioError,previous);
- closeContextMenu(false);StageI18n.applyStatic(document);renderAll();
- $('#saveState').textContent=StageI18n.retranslateStatus(savedStatus,previous);
- $('#saveState').title=dirty?tr('有未保存修改'):rootDir?tr('保存到')+' '+rootDir.name:tr('已打开');
- $$('[data-action=save]').forEach(button=>{button.textContent=tr(dirty?'保存 ·':'保存');button.title=dirty?tr('有未保存修改'):rootDir?tr('保存到')+' '+rootDir.name:tr('下载演出包');});
- for(const item of scrolls){$(item.id).scrollTop=item.top;$(item.id).scrollLeft=item.left;}
- if(savedToast)$('#toast').textContent=StageI18n.retranslateStatus(savedToast,previous);
- refreshOnboardingLanguage();
- toast(tr('界面语言已切换'));
+ if(language!=='zh-CN')return;
+ StageI18n.setLanguage('zh-CN');
 }
-$('#interfaceLanguage').addEventListener('change',event=>setInterfaceLanguage(event.target.value));
 function fastClone(v){return typeof structuredClone==='function'?structuredClone(v):C.clone(v);}
 function cloneLibraryForUndo(source,full=false){
  if(!source||!Array.isArray(source.shows))return C.clone(source);

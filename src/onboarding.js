@@ -164,7 +164,7 @@ $('#featureFinder').addEventListener('click',event=>{
 $('#featureClose').addEventListener('click',()=>closeFeatureFinder(true));
 
 const tutorialSteps=[
- {id:'files',title:'先认识「更多」菜单',text:'点高亮的「⋯」，就能找到导入走台、语言和设置。可以用当前演出继续练习。',done:'已经找到导入入口。',target:'.app-menu > summary'},
+ {id:'files',title:'先认识「更多」菜单',text:'点高亮的「⋯」，就能找到导入走台和设置。可以用当前演出继续练习。',done:'已经找到导入入口。',target:'.app-menu > summary'},
  {id:'stage',title:'在舞台上选演员',text:'点一个演员圆点，看看所选角色和他的动作如何显示。',empty:'当前没有可选的演员。舞台上的圆点会显示每个人的站位。',mode:'edit',target:'#stage [data-entity]',fallback:'#stageWrap'},
  {id:'timeline',title:'在时间轴上定位',text:'点时间刻度或拖播放指针，看看舞台上的站位如何跟着变。',fallbackText:'点播放时间，输入一个时间，看看演员的位置怎样变化。',mode:'edit',panel:'timeline',target:'#bottomContent .ruler',fallback:'#currentTime'},
  {id:'role',title:'排练时选自己的角色',text:'打开「我的角色」选一个人，就能看他的下一次移动和备注。',empty:'本曲目还没有参演角色。有演员的曲目会在舞台上方显示「我的角色」。',mode:'rehearse',target:'#stageRehearsalRole',fallback:'#rehearseMode'},
