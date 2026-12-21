@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stagebook local/deployable server: static dist/ + JSON/media library under db/."""
+"""Stagebook API: static app/dist + JSON/media library under api/db/."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-DIST = ROOT / "dist"
+PROJECT_ROOT = ROOT.parent
+DIST = Path(os.environ.get("STAGEBOOK_DIST") or (PROJECT_ROOT / "app" / "dist")).resolve()
 DB = Path(os.environ.get("STAGEBOOK_DB") or (ROOT / "db")).resolve()
 PORT = int(os.environ.get("STAGEBOOK_PORT") or "8080")
 HOST = os.environ.get("STAGEBOOK_HOST") or "127.0.0.1"
@@ -308,7 +309,7 @@ class StagebookHandler(SimpleHTTPRequestHandler):
 
 def main() -> None:
     if not DIST.exists():
-        raise SystemExit(f"Missing {DIST}. Run: python build.py")
+        raise SystemExit(f"Missing {DIST}. Run: python app/build.py")
     ensure_db()
     server = ThreadingHTTPServer((HOST, PORT), StagebookHandler)
     print(f"Stagebook http://{HOST}:{PORT}  db={DB}")

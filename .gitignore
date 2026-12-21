@@ -1,10 +1,10 @@
 # Generated app
-/dist/
+/app/dist/
 *.zip
 
 # Runtime show library (user data)
-/db/**
-!/db/.gitkeep
+/api/db/**
+!/api/db/.gitkeep
 
 # Local analysis scratch, models, and downloaded scores
 /tmp/

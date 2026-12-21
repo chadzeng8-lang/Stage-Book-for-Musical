@@ -5,19 +5,20 @@
 ## 启动（本地 / 部署同一套）
 
 ```sh
-python build.py
-python server.py
+python app/build.py
+python api/server.py
 ```
 
 浏览器打开 http://127.0.0.1:8080
 
-演出数据保存在项目下的 **`db/`**（JSON + 媒体）。保存会写入该目录。可用环境变量换路径与端口：
+演出数据保存在 **`api/db/`**（JSON + 媒体）。保存会写入该目录。可用环境变量换路径与端口：
 
-- `STAGEBOOK_DB` — 数据目录（默认 `./db`）
+- `STAGEBOOK_DB` — 数据目录（默认 `./api/db`）
+- `STAGEBOOK_DIST` — 前端构建目录（默认 `./app/dist`）
 - `STAGEBOOK_PORT` — 端口（默认 `8080`）
 - `STAGEBOOK_HOST` — 监听地址（默认 `127.0.0.1`；上线可设 `0.0.0.0`）
 
-`db/` 为空时，服务会从 `dist/shows` 复制示例库。当前已有《蝶》，启动后应打开这场演出，而不是示例 `Opening rehearsal`。
+`api/db/` 为空时，服务会从 `app/dist/shows` 复制示例库。当前已有《蝶》，启动后应打开这场演出，而不是示例 `Opening rehearsal`。
 
 ## 使用
 
@@ -38,11 +39,8 @@ python server.py
 
 ## 目录
 
-- `src/` — 网页源码
-- `dist/` — 构建产物（由 `build.py` 生成）
-- `db/` — 演出库数据（部署时挂载并备份此目录）
-- `server.py` — 静态页面 + `/api` 读写 `db/`
-- `demo.json` / `build.py` — 打包用
+- `app/` — 前端：`src/` 源码、`build.py`、`demo.json`，构建产物在 `app/dist/`
+- `api/` — 后端：`server.py` 提供静态页面和 `/api`，演出库在 `api/db/`
 
 ## 许可
 
