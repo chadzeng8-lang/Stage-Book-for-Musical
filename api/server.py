@@ -252,7 +252,7 @@ class StagebookHandler(SimpleHTTPRequestHandler):
             except Exception as e:
                 self._send_json(400, {"ok": False, "error": str(e)})
             return
-        if parsed.path in ("/", "/index.html"):
+        if parsed.path in ("/", "/index.html", "/走台本.html"):
             self.path = "/Stagebook.html"
         return SimpleHTTPRequestHandler.do_GET(self)
 

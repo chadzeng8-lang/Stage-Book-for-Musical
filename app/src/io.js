@@ -30,7 +30,7 @@ function canonicalJsonFiles(shows){
 }
 function textFiles(shows){
  const {files,workspace}=canonicalJsonFiles(shows);
- files.set('index.html',embedLibrary({version:1,shows,workspace}));files.set('走台本.html',files.get('index.html'));files.set('AI-GUIDE.md',PAYLOAD.guide);files.set('AGENTS.md',PAYLOAD.entry||'Read AI-GUIDE.md before editing.');files.set('schema.json',json(PAYLOAD.schema));files.set('validate.py',PAYLOAD.validator);files.set('使用说明.txt',PAYLOAD.readme);
+ files.set('Stagebook.html',embedLibrary({version:1,shows,workspace}));files.set('AI-GUIDE.md',PAYLOAD.guide);files.set('AGENTS.md',PAYLOAD.entry||'Read AI-GUIDE.md before editing.');files.set('schema.json',json(PAYLOAD.schema));files.set('validate.py',PAYLOAD.validator);files.set('使用说明.txt',PAYLOAD.readme);
  const source=$('#embedded-source');if(source?.textContent){const encoded=JSON.parse(source.textContent),name=encoded.name||'Stagebook-rehearsal-preview-source.zip';if(!/^[A-Za-z0-9][A-Za-z0-9._-]*-source\.zip$/.test(name))throw Error(tr('不安全的保存路径。'));files.set(name,new Blob([Uint8Array.from(atob(encoded.base64),c=>c.charCodeAt(0))],{type:'application/zip'}));}return files;
 }
 async function mediaBase64(file){
@@ -61,17 +61,17 @@ async function embedPackageAudio(files,assets=files,refs=[]){
   else if(mime==='audio/mpeg')audio[key]=encoded;else media[key]={type:mime,base64:encoded};
  }
  if(!Object.keys(audio).length&&!Object.keys(media).length&&!Object.keys(index).length)return;
- const html=files.get('index.html'),end=html.indexOf('</head>'),scripts=(Object.keys(index).length?`<script id="embedded-asset-index" type="application/json">${JSON.stringify(index).replace(/</g,'\\u003c')}</script>`:'')+(Object.keys(audio).length?`<script id="embedded-audio" type="application/json">${JSON.stringify(audio).replace(/</g,'\\u003c')}</script>`:'')+(Object.keys(media).length?`<script id="embedded-media" type="application/json">${JSON.stringify(media).replace(/</g,'\\u003c')}</script>`:''),entry=html.slice(0,end)+scripts+html.slice(end);
- files.set('index.html',entry);files.set('走台本.html',entry);
+ const html=files.get('Stagebook.html')||files.get('走台本.html')||files.get('index.html'),end=html.indexOf('</head>'),scripts=(Object.keys(index).length?`<script id="embedded-asset-index" type="application/json">${JSON.stringify(index).replace(/</g,'\\u003c')}</script>`:'')+(Object.keys(audio).length?`<script id="embedded-audio" type="application/json">${JSON.stringify(audio).replace(/</g,'\\u003c')}</script>`:'')+(Object.keys(media).length?`<script id="embedded-media" type="application/json">${JSON.stringify(media).replace(/</g,'\\u003c')}</script>`:''),entry=html.slice(0,end)+scripts+html.slice(end);
+ files.set('Stagebook.html',entry);files.delete('index.html');files.delete('走台本.html');
 }
 function dataPackageFiles(files){
  const out=new Map(),technical=new Set(['AI-GUIDE.md','AGENTS.md','schema.json','validate.py','Stagebook-rehearsal-preview-source.zip']);
- for(const [path,value]of files){if(path==='index.html'||path==='走台本.html'||path==='使用说明.txt')continue;out.set(technical.has(path)||/^[^/]+-source\.zip$/.test(path)?'技术资料/'+path:path,value);}return out;
+ for(const [path,value]of files){if(path==='Stagebook.html'||path==='index.html'||path==='走台本.html'||path==='使用说明.txt')continue;out.set(technical.has(path)||/^[^/]+-source\.zip$/.test(path)?'技术资料/'+path:path,value);}return out;
 }
 function neatPackageFiles(files){
- const html=files.get('走台本.html')||files.get('index.html'),headEnd=html.indexOf('</head>');
+ const html=files.get('Stagebook.html')||files.get('走台本.html')||files.get('index.html'),headEnd=html.indexOf('</head>');
  const entry=html.slice(0,headEnd).replace('<script id="embedded-library"','<script id="embedded-library" data-library-root="演出资料/"')+html.slice(headEnd);
- const out=new Map([[typeof StageI18n!=='undefined'&&StageI18n.language==='en'?'Stagebook.html':'走台本.html',entry]]);
+ const out=new Map([['Stagebook.html',entry]]);
  for(const [path,value]of dataPackageFiles(files))out.set('演出资料/'+path,value);return out;
 }
 function packageRootMap(map){
@@ -81,7 +81,7 @@ function packageRootMap(map){
  const prefix=manifests[0].slice(0,-'manifest.json'.length);return new Map([...map].filter(([path])=>path.startsWith(prefix)).map(([path,value])=>[path.slice(prefix.length),value]));
 }
 async function openDialog(){
- modal(tr('打开演出文件'),ui`<p>选择完整的演出文件夹，或导入 ZIP 演出包。新版文件夹里有「走台本.html」和「演出资料」；旧版文件夹也可用。</p><div class="stack"><button id="pickDirectory" class="gold">打开可直接编辑保存的文件夹</button><button id="importFolder">导入文件夹（只读来源，编辑后另存）</button><button id="importZip">导入 ZIP 演出包</button></div><p class="footer-note">Mac 推荐使用支持文件夹读写的 Chrome / Edge。Safari 等不支持直接写回的浏览器可导入后导出 ZIP。应用没有网络请求、登录或在线依赖。</p>`);
+ modal(tr('打开演出文件'),ui`<p>选择完整的演出文件夹，或导入 ZIP 演出包。新版文件夹里有「Stagebook.html」和「演出资料」；旧版的「走台本.html」也可用。</p><div class="stack"><button id="pickDirectory" class="gold">打开可直接编辑保存的文件夹</button><button id="importFolder">导入文件夹（只读来源，编辑后另存）</button><button id="importZip">导入 ZIP 演出包</button></div><p class="footer-note">Mac 推荐使用支持文件夹读写的 Chrome / Edge。Safari 等不支持直接写回的浏览器可导入后导出 ZIP。应用没有网络请求、登录或在线依赖。</p>`);
  $('#pickDirectory').onclick=async()=>{if(!window.showDirectoryPicker)return toast(tr('当前浏览器不支持直接文件夹读写，请用导入／导出方式或 Chrome / Edge。'));if(dirty&&!await confirmAction(tr('当前有未保存修改，打开其他文件夹会替换工作区。继续？')))return;try{const dir=await showDirectoryPicker({mode:'readwrite'});await openDirectory(dir);closeModal();}catch(e){if(e.name!=='AbortError')toast(e.message);}};
  $('#importFolder').onclick=()=>$('#folderInput').click();$('#importZip').onclick=()=>$('#zipInput').click();
 }
@@ -145,7 +145,7 @@ async function parsePackage(map){
  if(!next.shows.length||next.shows.some(s=>!s.songs.length))throw Error(tr('每个演出库需要演出，每场演出至少保留一首曲目。'));if(manifest.workspace&&next.shows.some(s=>s.id===manifest.workspace.showId&&s.songs.some(q=>q.id===manifest.workspace.songId)))next.workspace={showId:manifest.workspace.showId,songId:manifest.workspace.songId};C.checkStructure(next);return{library:next,snapshots:strings,resources:map};
 }
 async function openDirectory(dir){
- let dataDir=dir,parent=null;if(await diskText(dir,'manifest.json')===null){try{dataDir=await dir.getDirectoryHandle('演出资料');parent=dir;}catch{throw Error(tr('请选择包含「走台本.html」和「演出资料」的完整文件夹。'));}}
+ let dataDir=dir,parent=null;if(await diskText(dir,'manifest.json')===null){try{dataDir=await dir.getDirectoryHandle('演出资料');parent=dir;}catch{throw Error(tr('请选择包含「Stagebook.html」和「演出资料」的完整文件夹。'));}}
  const parsed=await parsePackage(await walkDirectory(dataDir));saveSongVisit();pause();resetTransportLoop();snapshot();lib=parsed.library;restorePackageFocus(lib);rootDir=dataDir;appRootDir=parent;resources=parsed.resources;pendingAssets=new Map();diskSnapshots=parsed.snapshots;repairSelection();beginSongVisit();clean();renderAll();if(typeof StagebookDesktopBridge!=='undefined'){StagebookDesktopBridge.recordDesktopRecent();StagebookDesktopBridge.syncDesktopState();}await loadAudio();if(lib!==parsed.library)return;renderAll();toast(tr('已打开 ')+dir.name+' · '+lib.shows.length+tr(' 场演出'));
 }
 async function importMap(map){if(dirty&&!await confirmAction(tr('导入将替换当前工作区。继续？')))return;const parsed=await parsePackage(map);saveSongVisit();pause();resetTransportLoop();snapshot();lib=parsed.library;restorePackageFocus(lib);resources=parsed.resources;rootDir=null;appRootDir=null;const mediaKeys=new Set(libraryMediaReferences(lib.shows).map(r=>r.key));pendingAssets=new Map([...resources].filter(([key,file])=>mediaKeys.has(key)&&typeof file?.arrayBuffer==='function'));diskSnapshots=new Map();repairSelection();beginSongVisit();changed();renderAll();closeModal();await loadAudio();if(lib!==parsed.library)return;renderAll();toast(tr('演出已导入；可以选择文件夹保存，或导出新演出包。'));}
@@ -171,7 +171,7 @@ async function saveWork(){
    try{await StagebookStorage.saveToManagedStorage();}catch(e){toast(e.message);}
    return;
   }
-  // First save after boot: probe /api/health so localhost server.py writes db/
+  // First save after boot: probe /api/health so localhost api/server.py writes api/db/
   if(StagebookStorage.saveToServerStorage){
    try{
     await StagebookStorage.saveToServerStorage();
@@ -297,7 +297,7 @@ async function saveFolder(options={}){
   if(oldManifest&&!options.skipBackup){const stamp=new Date().toISOString().replace(/[:.]/g,'-');const existing=await walkDirectory(dir);for(const [path,h]of existing)if(path.endsWith('.json')&&!path.startsWith('backups/'))await writeDisk(dir,`backups/${stamp}/${path}`,await(await h.getFile()).text());}
   for(const [path,value]of files)if(typeof value!=='string')await writeDisk(dir,path,value);
   for(const [path,value]of files)if(typeof value==='string'&&path!=='manifest.json'){if(same&&path.endsWith('.json')&&diskSnapshots.get(path)===value)continue;await writeDisk(dir,path,value);}
-  if(parent){const entries=neatPackageFiles(canonical),html=entries.get('Stagebook.html')||entries.get('走台本.html'),name=await diskText(parent,'走台本.html')!==null?'走台本.html':entries.has('Stagebook.html')?'Stagebook.html':'走台本.html';await writeDisk(parent,name,html);}await writeDisk(dir,'manifest.json',files.get('manifest.json'));
+  if(parent){const html=neatPackageFiles(canonical).get('Stagebook.html'),name=await diskText(parent,'Stagebook.html')!==null?'Stagebook.html':await diskText(parent,'走台本.html')!==null?'走台本.html':await diskText(parent,'index.html')!==null?'index.html':'Stagebook.html';await writeDisk(parent,name,html);}await writeDisk(dir,'manifest.json',files.get('manifest.json'));
   rootDir=dir;appRootDir=parent;diskSnapshots=new Map([...files].filter(([k,v])=>k.endsWith('.json')&&typeof v==='string'&&!k.endsWith('schema.json')));resources=await walkDirectory(dir);for(const [key,file]of savedAssets)if(pendingAssets.get(key)===file)pendingAssets.delete(key);if(!missing.length&&revision===editVersion){clean();if(options.auto)$('#saveState').textContent=tr('已自动保存');}renderAll();if(typeof StagebookDesktopBridge!=='undefined'){StagebookDesktopBridge.recordDesktopRecent();StagebookDesktopBridge.syncDesktopState();}if(typeof StagebookTeam!=='undefined')void StagebookTeam.notifyLocalSaved?.();if(!options.silent||missing.length)toast(missing.length?tr('走台已保存，但缺少媒体文件。补齐后请重新保存。'):revision===editVersion?tr('已保存到 ')+dir.name:tr('文件已保存；保存期间的新修改仍需保存。'));
  }catch(e){if(e.name==='AbortError')toast(tr('未选择文件夹；仍可下载演出包保存。'));else throw e;}finally{folderSaving=false;}
 }
@@ -444,10 +444,10 @@ async function tryNativeStreamingExport(snapshotShows,mediaRefs,filename,options
   }
  }
  if(!archiveOnly&&(Object.keys(index).length||Object.keys(inlineAudio).length||Object.keys(inlineMedia).length)){
-  const html=files.get('index.html'),end=html.indexOf('</head>');
+  const html=files.get('Stagebook.html')||files.get('走台本.html')||files.get('index.html'),end=html.indexOf('</head>');
   const scripts=(Object.keys(index).length?`<script id="embedded-asset-index" type="application/json">${JSON.stringify(index).replace(/</g,'\\u003c')}</script>`:'')+(Object.keys(inlineAudio).length?`<script id="embedded-audio" type="application/json">${JSON.stringify(inlineAudio).replace(/</g,'\\u003c')}</script>`:'')+(Object.keys(inlineMedia).length?`<script id="embedded-media" type="application/json">${JSON.stringify(inlineMedia).replace(/</g,'\\u003c')}</script>`:'');
   const entry=html.slice(0,end)+scripts+html.slice(end);
-  files.set('index.html',entry);files.set('走台本.html',entry);
+  files.set('Stagebook.html',entry);files.delete('index.html');files.delete('走台本.html');
  }
  const neat=neatPackageFiles(files);
  const textEntries=[];

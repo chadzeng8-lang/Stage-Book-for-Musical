@@ -68,7 +68,10 @@ def main():
     license_text=(ROOT.parent/'LICENSE').read_text()
     assert '-->' not in license_text
     html=html.replace('</head>','\n<!-- Stagebook — SPDX-License-Identifier: GPL-3.0-only\n'+license_text+'\n-->\n</head>',1)
-    (out/'index.html').write_text(html);(out/'走台本.html').write_text(html);(out/'Stagebook.html').write_text(html)
+    (out/'Stagebook.html').write_text(html)
+    for stale in ('index.html','走台本.html'):
+        path=out/stale
+        if path.exists():path.unlink()
     refs=[]
     for show in data['shows']:
         s=dict(show);s['songs']=[];base=out/'shows'/show['id'];base.mkdir(parents=True,exist_ok=True)
@@ -76,5 +79,5 @@ def main():
             folder=base/'songs'/song['id'];folder.mkdir(parents=True,exist_ok=True);(folder/'song.json').write_text(json.dumps(song,ensure_ascii=False,indent=2)+'\n');s['songs'].append({'id':song['id'],'title':song['title'],'path':f"songs/{song['id']}/song.json"})
         (base/'show.json').write_text(json.dumps(s,ensure_ascii=False,indent=2)+'\n');refs.append({'id':show['id'],'path':f"shows/{show['id']}/show.json"})
     (out/'manifest.json').write_text(json.dumps({'format':'stagebook-library','version':1,'shows':refs},ensure_ascii=False,indent=2)+'\n')
-    print('Built',out/'index.html',len(html.encode()),'bytes')
+    print('Built',out/'Stagebook.html',len(html.encode()),'bytes')
 if __name__=='__main__':main()
