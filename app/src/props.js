@@ -224,7 +224,7 @@ function setPropBodySVG(shape,w,h,color,selectedProp,locked){
 function propStageSetLayerHTML(q,visualScale){
  const s=show();if(!s||!q)return '';
  const t=propEditTime();
- const setProps=(q.propIds||[]).map(id=>s.props.find(p=>p.id===id)).filter(en=>en&&C.propKind(en)==='set');
+ const setProps=stagePropIds(q).map(id=>s.props.find(p=>p.id===id)).filter(en=>en&&C.propKind(en)==='set');
  if(!setProps.length)return '';
  // Draw larger platforms/tables beneath smaller chairs/props
  setProps.sort((a,b)=>{
@@ -272,7 +272,7 @@ function propStageSetLayerHTML(q,visualScale){
 function propStageHandheldLayerHTML(q,visualScale,dragState=null){
  const s=show();if(!s||!q)return '';
  const t=propEditTime();
- const handProps=(q.propIds||[]).map(id=>s.props.find(p=>p.id===id)).filter(en=>en&&C.propKind(en)==='hand');
+ const handProps=stagePropIds(q).map(id=>s.props.find(p=>p.id===id)).filter(en=>en&&C.propKind(en)==='hand');
  if(!handProps.length&&!dragState?.dropTarget)return '';
  const actorR=Math.max(1.8,6.2/visualScale);
  const pillH=Math.max(2.9,9.6/visualScale);

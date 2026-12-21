@@ -206,6 +206,8 @@ input:hover,textarea:hover,select:hover{border-color:var(--muted)}
 .workspace.rehearsing .lyricslist :is([data-action="lyrics"],[data-action="add-lyric"],[data-inspect="lyric"]),
 .workspace.rehearsing .cuebar .clip-edge,
 .workspace.rehearsing .transport :is(#audioButton,#tapEditToggle,#stepPauseButton){display:none}
+#blockingPdfButton,#blockingVideoButton{display:none}
+.workspace.rehearsing :is(#blockingPdfButton,#blockingVideoButton){display:inline-flex;align-items:center;color:var(--gold)}
 @media(max-width:1150px){
  .workspacebar{height:74px;align-content:flex-start;flex-wrap:wrap}
  .workspacebar>button[data-action="search"],.workspacebar>#issuesButton{display:none}

@@ -617,10 +617,10 @@ if(typeof ResizeObserver==='function'){
    updateSongTitleOverflow();updateLyricsFocus(true);updateSingingFocus(true);
    if(singingVocal)renderVocalScore(vocalClip());
    if(reminderOpen)updateReminderRail(reminderPlaybackEnd());
-   if(bottomTab==='timeline'&&!timelineDrag)renderTimeline();
+   if(bottomTab==='timeline'&&!timelineDrag)syncTimelineViewport();
    else updatePlayhead();
   });
  });
  layoutObserver.observe($('#stageWrap'));layoutObserver.observe($('#bottomContent'));layoutObserver.observe($('#leftContent'));layoutObserver.observe($('#lyricsList'));layoutObserver.observe($('#singingList'));layoutObserver.observe(reminderRail);layoutObserver.observe($('#vocalPractice'));
-}else window.addEventListener('resize',()=>{if(reminderOpen)updateReminderRail(reminderPlaybackEnd());if(!drag)renderStage();if(bottomTab==='timeline'&&!timelineDrag)renderTimeline();else updatePlayhead();});
+}else window.addEventListener('resize',()=>{if(reminderOpen)updateReminderRail(reminderPlaybackEnd());if(!drag)renderStage();if(bottomTab==='timeline'&&!timelineDrag)syncTimelineViewport();else updatePlayhead();});
 boot().catch(e=>{console.error(e);toast(tr('启动失败：')+e.message);});

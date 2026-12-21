@@ -5,15 +5,32 @@ let timelineSelectedOnly=false;
 const timelineRanges=new Map();
 let timelineGesture=null;
 const timeRound=n=>Math.round(n*10)/10;
+function timelineSongSpan(){return !song().duration&&!audioDuration?Math.max(60,time()):time();}
 function timelineRange(){
  const key=showId+'/'+songId;let range=timelineRanges.get(key);
- if(!range){const span=!song().duration&&!audioDuration?Math.max(60,time()):time();range={span,end:span};timelineRanges.set(key,range);}
+ const span=timelineSongSpan();
+ if(!range){range={span,end:span,fitted:true};timelineRanges.set(key,range);}
+ else{
+  if(range.fitted==null)range.fitted=range.end<=range.span+.001;
+  if(range.fitted&&Math.abs(span-range.span)>.001){range.span=span;range.end=span;}
+ }
  return range;
 }
-function ensureTimelineRange(at){const range=timelineRange();if(at>Math.max(range.end,time()))range.end=Math.ceil((at+4)/30)*30;}
+function ensureTimelineRange(at){const range=timelineRange();if(at>Math.max(range.end,time())){range.end=Math.ceil((at+4)/30)*30;range.fitted=false;}}
 function timelineMetrics(){
  const viewport=$('#bottomContent'),range=timelineRange(),total=Math.max(range.end,time(),current),width=Math.max(240,viewport.clientWidth-TIMELINE_LABEL);
- return{total,pixelsPerSecond:timelineDrag?.pixelsPerSecond||width/range.span*timelineZoom};
+ return{total,pixelsPerSecond:timelineDrag?.pixelsPerSecond||width/Math.max(range.span,.001)*timelineZoom};
+}
+let timelineViewportKey='';
+function syncTimelineViewport(){
+ if(bottomTab!=='timeline'||timelineDrag){updatePlayhead();return;}
+ const viewport=$('#bottomContent');if(!viewport)return;
+ const size=()=>viewport.clientWidth+'x'+viewport.clientHeight;
+ const before=size();
+ if(before===timelineViewportKey&&viewport.querySelector(':scope > .clip-timeline')){updatePlayhead();return;}
+ renderTimeline();
+ timelineViewportKey=size();
+ if(timelineViewportKey!==before){renderTimeline();timelineViewportKey=size();}
 }
 function timelineRulerTicks(total,pixelsPerSecond,inset=0){
  const step=Math.max(total/2000,[.1,.2,.5,1,2,5,10,15,30,60,120,300,600,1800].find(n=>n*pixelsPerSecond>=65)||10**Math.ceil(Math.log10(65/pixelsPerSecond)));
@@ -23,7 +40,8 @@ function timelineRulerTicks(total,pixelsPerSecond,inset=0){
 }
 function renderTimeline(){
  const viewport=$('#bottomContent'),scrollLeft=viewport.scrollLeft,scrollTop=viewport.scrollTop,{total,pixelsPerSecond}=timelineMetrics(),q=song();
- const width=TIMELINE_LABEL+total*pixelsPerSecond;
+ const fitted=Math.abs(timelineZoom-1)<.001&&total<=timelineRange().span+.001;
+ const width=fitted?viewport.clientWidth:TIMELINE_LABEL+total*pixelsPerSecond;
  let html=`<div class="timeline clip-timeline" style="width:${width}px"><div class="ruler" data-seek="true">${timelineRulerTicks(total,pixelsPerSecond)}`;
  html+='</div>'+timelineLoopMarkup(total,pixelsPerSecond);const events=C.events(q);
  const clip=(e,m,color)=>{const span=m?C.moveEvent(e,m):e,active=selectedCue===e.cue.id&&(!m||selected.includes(m.entityId)),name=m?displayName(entity(m.entityId)):e.cue.title;
@@ -52,7 +70,7 @@ function renderTimeline(){
  filter.setAttribute('aria-pressed',String(timelineSelectedOnly));
  copy.classList.toggle('hidden',rehearsal);
  copy.disabled=!events.length;
- $('#timelineZoom').value=Math.log2(timelineZoom);$('#timelineZoomLabel').textContent=(Math.round(timelineZoom*10)/10)+'×';updatePlayhead();
+ const zoomInput=$('#timelineZoom'),zoomValue=String(Math.log2(timelineZoom));if(zoomInput.value!==zoomValue)zoomInput.value=zoomValue;$('#timelineZoomLabel').textContent=(Math.round(timelineZoom*10)/10)+'×';timelineViewportKey=viewport.clientWidth+'x'+viewport.clientHeight;updatePlayhead();
 }
 function setTimelineZoom(value,anchor){
  const viewport=$('#bottomContent'),old=timelineMetrics(),cursorX=TIMELINE_LABEL+current*old.pixelsPerSecond-viewport.scrollLeft,x=anchor??(cursorX>=TIMELINE_LABEL&&cursorX<=viewport.clientWidth?cursorX:viewport.clientWidth/2),at=anchor===undefined?current:(viewport.scrollLeft+x-TIMELINE_LABEL)/old.pixelsPerSecond;
@@ -66,8 +84,8 @@ function timelineAction(a){
  if(!a.startsWith('timeline-'))return false;
  if(a==='timeline-zoom-out')setTimelineZoom(timelineZoom/1.4);
  if(a==='timeline-zoom-in')setTimelineZoom(timelineZoom*1.4);
- if(a==='timeline-fit'){const range=timelineRange();range.span=range.end=Math.max(!song().duration&&!audioDuration?60:1,time(),current);setTimelineZoom(1);$('#bottomContent').scrollLeft=0;}
- if(a==='timeline-extend'){const range=timelineRange();range.end=Math.max(range.end,time())+30;renderTimeline();$('#bottomContent').scrollLeft=TIMELINE_LABEL+range.end*timelineMetrics().pixelsPerSecond-$('#bottomContent').clientWidth;}
+ if(a==='timeline-fit'){const range=timelineRange();range.span=range.end=Math.max(!song().duration&&!audioDuration?60:1,time(),current);range.fitted=true;setTimelineZoom(1);$('#bottomContent').scrollLeft=0;}
+ if(a==='timeline-extend'){const range=timelineRange();range.end=Math.max(range.end,time())+30;range.fitted=false;renderTimeline();$('#bottomContent').scrollLeft=TIMELINE_LABEL+range.end*timelineMetrics().pixelsPerSecond-$('#bottomContent').clientWidth;}
  if(a==='timeline-selected-only'&&!rehearsal){timelineSelectedOnly=!timelineSelectedOnly;renderTimeline();}
  return true;
 }

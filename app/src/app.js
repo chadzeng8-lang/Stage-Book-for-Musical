@@ -19,7 +19,7 @@ let leftTab='songs',bottomTab='timeline',rehearsal=false,singing=false,lastCastM
 let editVersion=0;
 let dirty=false,history=[],future=[],historyFiles=[],futureFiles=[],rootDir=null,diskSnapshots=new Map(),resources=new Map(),pendingAssets=new Map(),issuesCache=[],loop=null,lastNoteKey='',restoring=false;
 const show=()=>lib.shows.find(s=>s.id===showId), song=()=>show()?.songs.find(s=>s.id===songId), entity=id=>[...(show()?.actors||[]),...(show()?.props||[])].find(e=>e.id===id);
-const activeEntities=()=>[...(song()?.castIds||[]),...(song()?.propIds||[])].map(entity).filter(Boolean);
+const activeEntities=()=>{const q=song(),ids=(typeof blockingVideoIds!=='undefined'&&blockingVideoIds)||[...(q?.castIds||[]),...(q?.propIds||[])];return ids.map(entity).filter(Boolean);};
 const fmt=(v,dec=1)=>{v=Math.max(0,Number(v)||0);return `${String(Math.floor(v/60)).padStart(2,'0')}:${(v%60).toFixed(dec).padStart(dec?4:2,'0')}`;};
 const time=()=>C.total(song()||{cues:[],lyrics:[]},Math.max(audioDuration,typeof StagebookMixer!=='undefined'&&StagebookMixer.isStemsActive()?StagebookMixer.stemDuration():0));
 const playbackEnd=()=>reminderOpen?reminderPlaybackEnd():time();
@@ -805,6 +805,8 @@ async function action(a){
  }
  if(a==='mode-cast')a='mode-rehearse';
  if(readOnlyView()&&['song-settings','inspect-song','show-settings','stage-settings','tool-initial','audio','toggle-score-track','toggle-step-pauses','undo','redo','add-lyric','add-actor','add-prop','add-song'].includes(a)){refuseReadOnly();return;}
+ if(a==='blocking-pdf'){await downloadBlockingPdf();return;}
+ if(a==='blocking-video'){await downloadBlockingVideo();return;}
  if(a==='mode-sing'||a==='mode-song-video')return;
  if(a==='rehearsal-prev-move'){jumpActorMove(-1);return;}
  if(a==='rehearsal-next-move'){jumpActorMove(1);return;}

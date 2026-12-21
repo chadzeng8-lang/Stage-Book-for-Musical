@@ -156,3 +156,255 @@ function previewSession(){
  const sheet=sessionSheetHTML(rows),name=[show().title,song().title,entity(sessionFilter.person)?.name||tr('全体'),tr('排练笔记')].join('-').replace(/[\\/:*?"<>|]/g,'-');
  $('#downloadSession').onclick=()=>download(new Blob([sheet],{type:'text/html;charset=utf-8'}),name+'.html');
 }
+const BLOCKING_PDF_W=1684,BLOCKING_PDF_H=1190;
+let blockingPdfBusy=false;
+function blockingPdfEntities(s,q){
+ const known=[...(s.actors||[]),...(s.props||[])];
+ const listed=[...(q.castIds||[]),...(q.propIds||[])].map(id=>known.find(e=>e.id===id)).filter(Boolean);
+ if(listed.length)return listed;
+ return known.filter(e=>C.point(q.initial?.[e.id]));
+}
+function blockingPdfIsProp(s,id){return (s.props||[]).some(p=>p.id===id);}
+function blockingPdfPos(s,q,ent,time){
+ if(blockingPdfIsProp(s,ent.id)){
+  const st=C.propState(s,q,ent.id,time);
+  return st.state==='hidden'||!C.point(st.pos)?null:st.pos;
+ }
+ const p=C.visualPosition(q,ent.id,time);
+ return C.point(p)?p:C.point(q.initial?.[ent.id])?q.initial[ent.id]:null;
+}
+function blockingPdfWrap(ctx,text,maxWidth){
+ const chars=[...String(text||'')],lines=[];
+ let line='';
+ for(const ch of chars){
+  const next=line+ch;
+  if(line&&ctx.measureText(next).width>maxWidth){lines.push(line);line=ch;}
+  else line=next;
+ }
+ if(line)lines.push(line);
+ return lines.length?lines:[''];
+}
+function blockingPdfMap(stage,area){
+ const bounds=stageViewBounds(stage);
+ const scale=Math.min(area.w/Math.max(1,bounds.width),area.h/Math.max(1,bounds.height));
+ return {scale,x:p=>area.x+area.w/2+p.x*scale,y:p=>area.y+area.h/2+p.y*scale};
+}
+function blockingPdfPath(ctx,points,map,close){
+ const line=C.flatten(points,close);
+ if(line.length<2)return;
+ ctx.beginPath();
+ line.forEach((p,i)=>{const x=map.x(p),y=map.y(p);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});
+ if(close)ctx.closePath();
+}
+function drawBlockingPdfStage(ctx,s,q,time,routes,area){
+ const map=blockingPdfMap(s.stage,area),stage=s.stage;
+ ctx.save();
+ ctx.fillStyle='#f4efe4';ctx.fillRect(area.x,area.y,area.w,area.h);
+ ctx.strokeStyle='#d7ccb4';ctx.strokeRect(area.x,area.y,area.w,area.h);
+ for(const z of stage.backstage||[]){
+  blockingPdfPath(ctx,z.points,map,true);
+  ctx.fillStyle='#b7a68733';ctx.fill();
+  ctx.strokeStyle='#998a6b';ctx.setLineDash([6,5]);ctx.lineWidth=1.2;ctx.stroke();ctx.setLineDash([]);
+ }
+ blockingPdfPath(ctx,stage.boundary,map,true);
+ ctx.fillStyle='#f7f1e3';ctx.fill();
+ ctx.strokeStyle='#927d55';ctx.lineWidth=2;ctx.stroke();
+ for(const w of stage.walls||[]){
+  blockingPdfPath(ctx,w.points,map,false);
+  ctx.strokeStyle='#5e503b';ctx.lineWidth=3;ctx.lineCap='round';ctx.stroke();
+ }
+ const cx=map.x({x:0,y:0}),cy=map.y({x:0,y:0});
+ ctx.strokeStyle='#9a8254';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-10,cy);ctx.lineTo(cx+10,cy);ctx.moveTo(cx,cy-10);ctx.lineTo(cx,cy+10);ctx.stroke();
+ ctx.fillStyle='#635845';ctx.font='16px "Microsoft YaHei","PingFang SC",sans-serif';ctx.textAlign='center';
+ for(const z of stage.backstage||[]){
+  const xs=z.points.map(p=>p.x),ys=z.points.map(p=>p.y);
+  ctx.fillText(z.name||'',map.x({x:(Math.min(...xs)+Math.max(...xs))/2,y:0}),map.y({x:0,y:Math.min(...ys)})-8);
+ }
+ for(const a of stage.anchors||[]){
+  if(!C.point(a))continue;
+  const x=map.x(a),y=map.y(a);
+  ctx.strokeStyle='#8a7043';ctx.beginPath();ctx.moveTo(x-6,y);ctx.lineTo(x+6,y);ctx.moveTo(x,y-6);ctx.lineTo(x,y+6);ctx.stroke();
+  ctx.fillStyle='#635845';ctx.fillText(a.name||'',x,y+(a.kind==='gate'?-10:18));
+ }
+ for(const move of routes||[]){
+  const ent=[...(s.actors||[]),...(s.props||[])].find(e=>e.id===move.entityId);if(!ent||!move.points?.length)continue;
+  const color=safeColor(ent.color),line=C.flatten(move.points);
+  if(line.length<2)continue;
+  ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash([7,5]);ctx.beginPath();
+  line.forEach((p,i)=>{const x=map.x(p),y=map.y(p);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});
+  ctx.stroke();ctx.setLineDash([]);
+  const a=line.at(-2),b=line.at(-1),x1=map.x(a),y1=map.y(a),x2=map.x(b),y2=map.y(b),ang=Math.atan2(y2-y1,x2-x1);
+  ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-12*Math.cos(ang-.4),y2-12*Math.sin(ang-.4));ctx.lineTo(x2-12*Math.cos(ang+.4),y2-12*Math.sin(ang+.4));ctx.closePath();ctx.fill();
+ }
+ const ents=blockingPdfEntities(s,q);
+ for(const ent of ents){
+  const p=blockingPdfPos(s,q,ent,time);if(!p)continue;
+  const x=map.x(p),y=map.y(p),color=safeColor(ent.color),label=String(ent.label||ent.name||'?');
+  if(blockingPdfIsProp(s,ent.id)){
+   const size=typeof setPropDimensions==='function'?setPropDimensions(ent,map.scale):{w:10,h:8};
+   const w=Math.max(14,size.w*map.scale),h=Math.max(12,size.h*map.scale),ang=(C.propAngle(q,ent,time)||0)*Math.PI/180;
+   ctx.save();ctx.translate(x,y);ctx.rotate(ang);
+   ctx.fillStyle=color;ctx.strokeStyle='#fffae8';ctx.lineWidth=1.5;
+   if(ent.shape==='circle'){ctx.beginPath();ctx.ellipse(0,0,w/2,h/2,0,0,Math.PI*2);ctx.fill();ctx.stroke();}
+   else{ctx.fillRect(-w/2,-h/2,w,h);ctx.strokeRect(-w/2,-h/2,w,h);}
+   ctx.fillStyle='#fff';ctx.font='600 13px "Microsoft YaHei","PingFang SC",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,0,0);
+   ctx.restore();
+  }else{
+   ctx.beginPath();ctx.arc(x,y,16,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#fffae8';ctx.lineWidth=2;ctx.stroke();
+   ctx.fillStyle='#fff';ctx.font='600 13px "Microsoft YaHei","PingFang SC",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x,y+1);
+  }
+ }
+ const audience=stage.audience||'south';
+ const ax=audience==='west'?area.x+36:audience==='east'?area.x+area.w-36:area.x+area.w/2;
+ const ay=audience==='north'?area.y-10:audience==='south'?area.y+area.h+26:area.y+area.h/2;
+ ctx.fillStyle='#685d4a';ctx.font='600 16px "Microsoft YaHei","PingFang SC",sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText('— 观众侧 —',ax,ay);
+ ctx.restore();
+}
+function drawBlockingPdfText(ctx,lines,x,y,maxWidth,maxY){
+ ctx.textAlign='left';ctx.textBaseline='top';
+ let cursor=y;
+ for(const item of lines){
+  ctx.font=item.font;ctx.fillStyle=item.color||'#2c281f';
+  for(const line of blockingPdfWrap(ctx,item.text,maxWidth)){
+   if(cursor+item.line>maxY)return cursor;
+   ctx.fillText(line,x,cursor);cursor+=item.line;
+  }
+  cursor+=item.gap||0;
+ }
+ return cursor;
+}
+function blockingPdfCanvas(){
+ const canvas=document.createElement('canvas');
+ canvas.width=BLOCKING_PDF_W;canvas.height=BLOCKING_PDF_H;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#fffdf8';ctx.fillRect(0,0,canvas.width,canvas.height);
+ return {canvas,ctx};
+}
+function paintBlockingPdfPage(spec){
+ const {canvas,ctx}=blockingPdfCanvas();
+ ctx.fillStyle='#2a2418';ctx.font='700 32px "Microsoft YaHei","PingFang SC",sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+ ctx.fillText(spec.heading,48,58);
+ ctx.fillStyle='#6a604c';ctx.font='18px "Microsoft YaHei","PingFang SC",sans-serif';
+ ctx.fillText(spec.subhead,48,88);
+ ctx.fillStyle='#8a7b60';ctx.font='16px "Microsoft YaHei","PingFang SC",sans-serif';ctx.textAlign='right';
+ ctx.fillText(spec.pageLabel,BLOCKING_PDF_W-48,58);
+ ctx.textAlign='left';
+ drawBlockingPdfStage(ctx,spec.show,spec.song,spec.time,spec.routes,{x:48,y:112,w:1040,h:1000});
+ drawBlockingPdfText(ctx,spec.lines,1120,128,516,1140);
+ return canvas;
+}
+function blockingPdfHeader(s,q){
+ const audience=tr({south:'下侧',north:'上侧',west:'左侧',east:'右侧'}[s.stage?.audience]||'下侧');
+ return `${s.title} · ${q.title} · ${tr('观众方向')} ${audience}`;
+}
+function blockingPdfMoveLines(s,q,event){
+ const lines=[];
+ if(event.cue.notes)lines.push({text:tr('步骤备注')+'：'+event.cue.notes,font:'16px "Microsoft YaHei","PingFang SC",sans-serif',line:24,gap:8});
+ for(const move of event.cue.moves||[]){
+  const ent=[...(s.actors||[]),...(s.props||[])].find(e=>e.id===move.entityId);
+  const name=ent?`${ent.label||''} ${displayName(ent)}`.trim():move.entityId;
+  const note=move.notes?` · ${move.notes}`:'';
+  lines.push({text:`${name}${note}`,font:'16px "Microsoft YaHei","PingFang SC",sans-serif',line:24,gap:4,color:safeColor(ent?.color)});
+ }
+ if(!lines.length)lines.push({text:tr('这一步没有移动。'),font:'16px "Microsoft YaHei","PingFang SC",sans-serif',line:24});
+ return lines;
+}
+function blockingPdfLyricLines(q,start,end){
+ const lyrics=(q.lyrics||[]).filter(l=>C.finite(l.start)&&C.finite(l.end)&&l.end>=start-1e-6&&l.start<=end+1e-6);
+ if(!lyrics.length)return [];
+ return [{text:tr('这一段歌词'),font:'600 16px "Microsoft YaHei","PingFang SC",sans-serif',line:24,gap:6},...lyrics.slice(0,12).map(l=>({text:l.text||'',font:'16px "Microsoft YaHei","PingFang SC",sans-serif',line:24,gap:2}))];
+}
+function buildBlockingPdfPages(s,q){
+ const events=C.events(q),pages=[],total=1+events.length;
+ const people=blockingPdfEntities(s,q);
+ const roster=people.map(ent=>`${ent.label||''} ${displayName(ent)}`.trim()).join('、')||tr('还没有站位');
+ pages.push(paintBlockingPdfPage({
+  show:s,song:q,time:0,routes:[],
+  heading:tr('走位图')+' · '+tr('起始站位'),
+  subhead:blockingPdfHeader(s,q),
+  pageLabel:`1 / ${total}`,
+  lines:[
+   {text:tr('出场'),font:'600 16px "Microsoft YaHei","PingFang SC",sans-serif',line:24,gap:6},
+   {text:roster,font:'16px "Microsoft YaHei","PingFang SC",sans-serif',line:24,gap:12},
+   {text:events.length?tr(`共 ${events.length} 个走位步骤`):tr('这首歌还没有走位步骤，本页是起始站位。'),font:'16px "Microsoft YaHei","PingFang SC",sans-serif',line:24,gap:12},
+   ...blockingPdfLyricLines(q,0,events[0]?.start??C.total(q))
+  ]
+ }));
+ events.forEach((event,index)=>{
+  const end=C.cuePlaybackEnd(event);
+  pages.push(paintBlockingPdfPage({
+   show:s,song:q,time:end,routes:event.cue.moves||[],
+   heading:tr('走位图')+' · '+String(index+1).padStart(2,'0')+' '+ (event.cue.title||tr('未命名步骤')),
+   subhead:`${blockingPdfHeader(s,q)} · ${fmt(event.start)} – ${fmt(end)}`,
+   pageLabel:`${index+2} / ${total}`,
+   lines:[
+    {text:tr('本步移动'),font:'600 16px "Microsoft YaHei","PingFang SC",sans-serif',line:24,gap:6},
+    ...blockingPdfMoveLines(s,q,event),
+    {text:'',font:'16px "Microsoft YaHei","PingFang SC",sans-serif',line:10},
+    ...blockingPdfLyricLines(q,event.start,end)
+   ]
+  }));
+ });
+ return pages;
+}
+function blockingPdfBytes(pages){
+ const enc=new TextEncoder(),chunks=[];
+ let offset=0;
+ const offsets=[0];
+ const write=u8=>{chunks.push(u8);offset+=u8.length;};
+ const writeStr=s=>write(enc.encode(s));
+ writeStr('%PDF-1.4\n');
+ pages.forEach((page,i)=>{
+  const pageId=3+i*3;
+  // placeholders filled after page objects; kids built below
+  page.pageId=pageId;
+ });
+ const kids=pages.map(page=>`${page.pageId} 0 R`).join(' ');
+ const startObj=()=>offsets.push(offset);
+ startObj();writeStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+ startObj();writeStr(`2 0 obj\n<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>\nendobj\n`);
+ pages.forEach(page=>{
+  const pageId=page.pageId,contentId=pageId+1,imageId=pageId+2;
+  const content='q\n841.89 0 0 595.28 0 0 cm\n/Im0 Do\nQ\n';
+  startObj();writeStr(`${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 841.89 595.28] /Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`);
+  startObj();writeStr(`${contentId} 0 obj\n<< /Length ${content.length} >>\nstream\n${content}endstream\nendobj\n`);
+  startObj();
+  writeStr(`${imageId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${page.width} /Height ${page.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${page.jpeg.length} >>\nstream\n`);
+  write(page.jpeg);
+  writeStr('\nendstream\nendobj\n');
+ });
+ const xref=offset;
+ let table=`xref\n0 ${offsets.length}\n0000000000 65535 f \n`;
+ for(let i=1;i<offsets.length;i++)table+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+ table+=`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+ writeStr(table);
+ const out=new Uint8Array(offset);
+ let at=0;for(const chunk of chunks){out.set(chunk,at);at+=chunk.length;}
+ return out;
+}
+async function canvasBlockingJpeg(canvas){
+ const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error(tr('无法生成走位图。'))),'image/jpeg',.88));
+ return {jpeg:new Uint8Array(await blob.arrayBuffer()),width:canvas.width,height:canvas.height};
+}
+async function downloadBlockingPdf(){
+ if(blockingPdfBusy)return;
+ const s=show(),q=song();
+ if(!s||!q)return toast(tr('请先打开一首曲目。'));
+ blockingPdfBusy=true;
+ const button=$('#blockingPdfButton');
+ if(button)button.disabled=true;
+ toast(tr('正在生成走位 PDF…'));
+ try{
+  const pages=[];
+  for(const canvas of buildBlockingPdfPages(s,q))pages.push(await canvasBlockingJpeg(canvas));
+  const bytes=blockingPdfBytes(pages);
+  const name=[s.title,q.title,tr('走位')].join('-').replace(/[\\/:*?"<>|]/g,'-')+'.pdf';
+  await download(new Blob([bytes],{type:'application/pdf'}),name);
+  toast(tr('已下载走位 PDF'));
+ }catch(err){
+  toast(tr('走位 PDF 下载失败：')+(err?.message||err));
+ }finally{
+  blockingPdfBusy=false;
+  if(button)button.disabled=false;
+ }
+}

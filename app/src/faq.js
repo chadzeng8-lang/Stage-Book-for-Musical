@@ -300,6 +300,32 @@ const FAQ_ITEMS=[
   cta:{label:'回到「排戏」',run:async()=>{await action('mode-edit');}}
  },
  {
+  id:'blocking-pdf',cat:'rehearsal',
+  question:'练戏时怎么下载走位 PDF？',
+  keywords:'走位 pdf 下载 打印 站位图 练戏 blocking',
+  summary:'在「练戏」里点舞台上方的「下载走位 PDF」，会下载当前曲目的站位图。这个操作只导出，不改演出。',
+  steps:[
+   '先点顶部「练戏」。',
+   '用舞台上方「曲目」选要导出的歌。',
+   '点「下载走位 PDF」。文件包含起始站位；有步骤时，每一步还会单独一页，标出路线和落点。'
+  ],
+  tip:'本曲还没写入出场角色时，PDF 会按已有起始站位画出角色。',
+  cta:{label:'进入「练戏」',run:async()=>{await action('mode-cast');}}
+ },
+ {
+  id:'blocking-video',cat:'rehearsal',
+  question:'练戏时怎么下载走位视频？',
+  keywords:'走位 视频 下载 排练视频 练戏 blocking video',
+  summary:'在「练戏」里点舞台上方的「下载走位视频」，会按正常速度录下当前曲目的舞台走位，完成后自动下载。这个操作只导出，不改演出。',
+  steps:[
+   '先点顶部「练戏」。',
+   '用舞台上方「曲目」选要导出的歌。',
+   '点「下载走位视频」，保持页面可见，等进度走完。'
+  ],
+  tip:'生成时间大约等于这首歌的时长。背景音使用原声带；《婚礼》从开头到「这一身」之前使用伴奏。本曲还没写入出场角色时，视频会按已有起始站位画出角色。',
+  cta:{label:'进入「练戏」',run:async()=>{await action('mode-cast');}}
+ },
+ {
   id:'lan-sync',cat:'rehearsal',
   question:'排练室里怎么让演员用手机或 iPad 实时同步看导演的走位和歌词？',
   keywords:'手机 iPad 平板 同屏 扫码 二维码 局域网 排练房 LAN QR sync room',

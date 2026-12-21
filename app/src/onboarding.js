@@ -7,7 +7,7 @@ const featureCommands=[
  {id:'step',title:'＋ 添加动作',words:'新步骤 添加步骤 新建 走位',path:'编排',mode:'edit',target:'#addStepButton'},
  {id:'delete',title:'删除本步',words:'删除步骤 移除动作 Delete',path:'编排',mode:'edit',target:'#deleteStepButton',menu:'.stage-tools'},
  {id:'stage',title:'全屏舞台',words:'大屏 舞台 放大',path:'编排',mode:'edit',target:'#stageFullscreenButton'},
- {id:'walk',title:'练戏与切换歌曲',words:'练戏 切换歌曲 曲目 换歌 选歌 只读',target:'#castModeTab',fallback:'#stageSongPicker',action:'mode-cast'},
+ {id:'walk',title:'练戏与切换歌曲',words:'练戏 切换歌曲 曲目 换歌 选歌 只读 走位 pdf 视频 下载',target:'#castModeTab',fallback:'#stageSongPicker',action:'mode-cast'},
  {id:'alignment',title:'检查站位对齐',words:'纠正走位 整理站位 横排 竖排 中心线 等距',path:'编排',mode:'edit',target:'.alignment-launch button',menu:'.stage-tools',action:'alignment-check'},
  {id:'light',title:'灯光提示',words:'控灯 提词 提醒 灯光 倒数 洋葱皮 涂鸦',target:'#reminderMode',action:'mode-reminder'},
  {id:'light-add',title:'添加提醒',words:'新增灯光提示 倒计时 跟随歌词 Cue',path:'灯光提示',mode:'reminder',target:'#reminderEdit',action:'reminder-add'},
