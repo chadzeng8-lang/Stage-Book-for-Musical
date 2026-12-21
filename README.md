@@ -1,47 +1,49 @@
 # Stagebook · 走台本（网页版）
 
-离线优先的剧团排练工具：编排走位与编舞、演员练戏、灯光场控。免账号、免联网，数据保存在本机浏览器。
+离线优先的剧团排练工具：编排走位与编舞、演员练戏、灯光场控。当前演出库是音乐剧《蝶》。
 
-界面固定为**简体中文**。本仓库专注网页版；桌面端 / 移动端外壳与多语言界面已移除。
-
-## 项目来源
-
-本项目脱胎于开源项目 [YiChenLu0119-prog/stagebook](https://github.com/YiChenLu0119-prog/stagebook)（走台本），在其基础上裁剪并本地化。原项目采用 GPL-3.0-only，本仓库继续遵循同一许可；感谢原作者与贡献者。
-
-## 快速上手
-
-1. 用 Chrome 或 Edge 打开 [`dist/Stagebook.html`](dist/Stagebook.html)（或同目录的 `走台本.html` / `index.html`）。
-2. 新建演出，或点右上角 **⋯ → 导入 → 导入演出包 ZIP**。
-3. 按角色切换：
-   - **排戏**：导演 / 编舞排走位与动作
-   - **练戏**：走位排练 · 大字练歌 · 排练视频
-   - **控台**：灯光与场控提示
-
-找不到功能时，用放大镜 **查找功能**；图文说明见顶栏 **?** 或 **⋯ → 常见问题（图文）**。
-
-## 示例包
-
-可下载 [《汉密尔顿》17 曲排练包](https://github.com/YiChenLu0119-prog/stagebook/releases/download/v10.1.2/Hamilton-17-song-production-vocal-reviewed.zip)（约 323 MB），再 **导入演出包 ZIP** 体验。部分声部数据仍需音乐复核。
-
-## 本地储存
-
-网页版默认写入浏览器本地库（IndexedDB / OPFS）。清站点数据可能丢库，重要进度请 **保存 / 导出 ZIP** 备份。左下角 **储存管理** 可查看占用与清理备份。
-
-## 从源码构建
+## 启动（本地 / 部署同一套）
 
 ```sh
 python build.py
+python server.py
 ```
 
-生成 `dist/Stagebook.html`、`走台本.html`、`index.html`。校验：
+浏览器打开 http://127.0.0.1:8080
 
-```sh
-node scripts/check.cjs
-python validate.py dist
-```
+演出数据保存在项目下的 **`db/`**（JSON + 媒体）。保存会写入该目录。可用环境变量换路径与端口：
 
-开发说明见 [docs/development.md](docs/development.md)、[AI-DEVELOPMENT.md](AI-DEVELOPMENT.md)。演出包格式见 [AI-GUIDE.md](AI-GUIDE.md)。
+- `STAGEBOOK_DB` — 数据目录（默认 `./db`）
+- `STAGEBOOK_PORT` — 端口（默认 `8080`）
+- `STAGEBOOK_HOST` — 监听地址（默认 `127.0.0.1`；上线可设 `0.0.0.0`）
+
+`db/` 为空时，服务会从 `dist/shows` 复制示例库。当前已有《蝶》，启动后应打开这场演出，而不是示例 `Opening rehearsal`。
+
+## 使用
+
+- **排戏**：舞台走位、歌词面板、时间轴。歌词面板显示走位用字幕。
+- **练戏**：走位排练、大字练歌、排练视频。大字练歌使用官网上的演唱词，含重唱。
+- **控台 / 联排**：灯光提示与全场跟排。
+- 播放条可在 **伴奏** 与 **原声带** 之间切换。混音台把伴奏和按歌谱行名命名的角色轨放在同一时间轴上，可分别调音量、静音、独奏。
+- 右上角 **⋯** 只保留演出管理、发给演员，以及查找与偏好。演出库里可以删除演出。
+
+## 歌词
+
+走位歌词与大字练歌分开保存：
+
+- `song.lyrics`：走位字幕，保留原有断句、走台行和时间。
+- `song.singLines`：大字练歌用的演唱词。没有单独时间戳时，按走位字幕时间对齐。
+
+《蝶》的演唱词以 https://cumusical.xyz/lyrics 为准。字幕只显示唱词，不显示谁在唱；也不按官网把蝶人名字写进字幕。同一句重唱只在大字练歌里展开。
+
+## 目录
+
+- `src/` — 网页源码
+- `dist/` — 构建产物（由 `build.py` 生成）
+- `db/` — 演出库数据（部署时挂载并备份此目录）
+- `server.py` — 静态页面 + `/api` 读写 `db/`
+- `demo.json` / `build.py` — 打包用
 
 ## 许可
 
-采用 [GPL-3.0-only](LICENSE)。自行导入的音乐、歌词与剧目素材保留各自版权。
+GPL-3.0-only，见 `LICENSE`。
