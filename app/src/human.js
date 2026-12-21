@@ -134,7 +134,8 @@ function renderHumanInspector(){
   if(!isProp&&typeof actorPropsInspectorHTML==='function')html+=actorPropsInspectorHTML(en,e,initial);
   if(!initial)html+=inspectorDisclosure('actor-media',tr('本步图片与视频'),stepMediaSection(e.cue));
  }
- const profile=field(tr('角色／道具名称'),'name',en.name)+ui`<div class="two">${field(tr('短标签'),'label',en.label)}${field(tr('颜色'),'color',en.color,'color')}</div><div class="two">${field(tr('起始 X'),'initial.x',song().initial[en.id]?.x,'number','step="0.1"')}${field(tr('起始 Y'),'initial.y',song().initial[en.id]?.y,'number','step="0.1"')}</div>${notesField(en)}<button class="full" data-action="entity-records">${tr(isProp?'查看这个道具的全部记录':'查看这个角色的全部记录')}</button><button class="danger full" data-action="delete-entity">从演出删除对象</button>`;
+ html+=ui`<div class="two">${field(tr('图标文字'),'label',en.label,'text','maxlength="6"')}${field(tr('颜色'),'color',en.color,'color')}</div>`;
+ const profile=field(tr('角色／道具名称'),'name',en.name)+ui`<div class="two">${field(tr('起始 X'),'initial.x',song().initial[en.id]?.x,'number','step="0.1"')}${field(tr('起始 Y'),'initial.y',song().initial[en.id]?.y,'number','step="0.1"')}</div>${notesField(en)}<button class="full" data-action="entity-records">${tr(isProp?'查看这个道具的全部记录':'查看这个角色的全部记录')}</button><button class="danger full" data-action="delete-entity">从演出删除对象</button>`;
  html+=inspectorDisclosure('actor-profile',tr(isProp?'道具资料与长期备注':'角色资料与长期备注'),profile);
  paintInspector(html);
  return true;

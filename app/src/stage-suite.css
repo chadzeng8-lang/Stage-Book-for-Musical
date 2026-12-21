@@ -86,7 +86,7 @@
 .stage-and-lyrics>.stagewrap{min-width:240px}
 .stage-companion{
  display:flex;flex-direction:column;gap:10px;
- flex:0 0 250px;min-width:0;min-height:0;
+ flex:0 0 200px;min-width:0;min-height:0;
 }
 .stage-companion.has-video{flex:0 0 clamp(296px,31%,370px)}
 .stage-companion.video-only{flex:0 0 clamp(310px,34%,410px)}
@@ -155,7 +155,7 @@
  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;
 }
 @media (max-width:1300px){
- .stage-companion{flex-basis:225px}
+ .stage-companion{flex-basis:188px}
  .stage-companion.has-video{flex-basis:clamp(248px,32%,320px)}
 }
 @media (max-width:1100px){

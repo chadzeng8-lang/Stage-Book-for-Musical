@@ -517,8 +517,8 @@ function buildStage25DAnimSession(s, q, visualScale) {
     const pos = playing ? C.visualPosition(q, it.ent.id, current) || it.pos : it.pos;
     const foot = project25DWith(pos.x, pos.y, 0, pr);
     const head = project25DWith(pos.x, pos.y, it.maxZ * p, pr);
-    const rFoot = Math.max(2.6, 4.4 * foot.s);
-    const rHead = Math.max(2.6, (3.7 * p + 4.0 * (1 - p)) * head.s);
+    const rFoot = Math.max(1.55, 2.55 * foot.s);
+    const rHead = Math.max(1.55, (2.15 * p + 2.35 * (1 - p)) * head.s);
     const bodyW = rHead * 1.38;
     const bodyTop = head.y + rHead * 0.45;
     const bodyH = Math.max(0, foot.y - bodyTop);
@@ -797,8 +797,8 @@ function renderStage25DHTML(s, q, visualScale, vw, vh, progress = 1) {
   drawQueue.push({
    depth: foot.depth + 0.05,
    render: () => {
-    const rFoot = Math.max(2.6, 4.4 * foot.s);
-    const rHead = Math.max(2.6, (3.7 * p + 4.0 * (1 - p)) * head.s);
+    const rFoot = Math.max(1.55, 2.55 * foot.s);
+    const rHead = Math.max(1.55, (2.15 * p + 2.35 * (1 - p)) * head.s);
     const bodyW = rHead * 1.38, bodyTop = head.y + rHead * 0.45, bodyH = Math.max(0, foot.y - bodyTop);
     const poseMeta = typeof stagePoseMeta === 'function' ? stagePoseMeta(pose) : { short: '' };
     const headGlyph = pose !== 'standing' && poseMeta.short ? tr(poseMeta.short) : label;

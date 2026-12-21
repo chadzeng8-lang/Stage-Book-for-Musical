@@ -8,7 +8,7 @@
  --header-height:50px;
  --subbar-height:0px;
  --workspace-top:calc(var(--header-height) + var(--subbar-height));
- --bottom:256px;
+ --bottom:200px;
 }
 body.cast-mode-active { --subbar-height:38px; }
 body {
@@ -190,7 +190,7 @@ body:has(#workspace.rehearsing) .workspacebar>button:is([data-action="undo"],[da
 .listitem:hover{background:color-mix(in srgb,var(--raised) 70%,transparent)}
 .listitem.active{background:var(--accent-soft);border-color:var(--accent-border);border-radius:8px}
 .listitem input[type="checkbox"]{flex:none;margin:0;width:15px;height:15px}
-.listitem .entitydot{width:26px;height:26px;font-size:9.5px;font-weight:700;flex:none;box-shadow:0 1px 3px #0004}
+.listitem .entitydot{width:16px;height:16px;font-size:7px;font-weight:700;flex:none;box-shadow:0 1px 3px #0004;overflow:hidden}
 .listitem .label{flex:1;min-width:0;display:grid;gap:2px}
 .listitem .label b{font-size:12.5px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .listitem .listitem-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
@@ -678,7 +678,7 @@ body.autosave-calm .topbar>button[data-action="save"]:hover{color:var(--text);bo
  .topbar .save-state{display:none}
  .edit-step-bar:not(.rehearsal-controls) .step-view-controls>span.step-time-range:not(:empty){display:none!important}
 }
-@media (max-height:800px){:root{--bottom:224px}}
+@media (max-height:800px){:root{--bottom:176px}}
 @media (max-width:1120px){
  .topbar .showbutton{max-width:128px}
  .edit-step-bar:not(.rehearsal-controls) .step-navigation{flex:1 1 100%}
@@ -716,7 +716,7 @@ body.autosave-calm .topbar>button[data-action="save"]:hover{color:var(--text);bo
  .sceneheading>div{flex:1 1 135px}
  .sceneheading h1{font-size:17px}
  .centerpanel .sceneheading :is(#stageFocusButton,#stageFullscreenButton){font-size:11px;padding-inline:7px}
- .sceneheading .stage-rehearsal-role select{max-width:148px}
+ .sceneheading .stage-rehearsal-role select,.sceneheading .stage-song-switch select{max-width:148px}
  .stage-and-lyrics,.edit-step-bar{margin-inline:8px}
  .stage-tools-popover{width:min(390px,calc(100vw - 20px));max-height:calc(100dvh - var(--workspace-top) - 155px)}
  .timeline-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0;padding-inline:5px}

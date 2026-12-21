@@ -160,4 +160,4 @@ async function audioAction(a){
  if(a==='audio-silent'){pause();singleStepEnd=null;blurActiveButton();await play(true,true);return true;}
  return false;
 }
-$('#audioInput').onchange=async e=>{try{await importAudio(e.target.files?.[0]);}catch(error){toast(tr('音乐接入未完成，请重新选择。'));}finally{e.target.value='';}};
+$('#audioInput').onchange=async e=>{try{if(typeof refuseReadOnly==='function'&&refuseReadOnly())return;await importAudio(e.target.files?.[0]);}catch(error){toast(tr('音乐接入未完成，请重新选择。'));}finally{e.target.value='';}};

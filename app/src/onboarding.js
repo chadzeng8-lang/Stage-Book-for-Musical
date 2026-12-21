@@ -7,14 +7,8 @@ const featureCommands=[
  {id:'step',title:'＋ 添加动作',words:'新步骤 添加步骤 新建 走位',path:'编排',mode:'edit',target:'#addStepButton'},
  {id:'delete',title:'删除本步',words:'删除步骤 移除动作 Delete',path:'编排',mode:'edit',target:'#deleteStepButton',menu:'.stage-tools'},
  {id:'stage',title:'全屏舞台',words:'大屏 舞台 放大',path:'编排',mode:'edit',target:'#stageFullscreenButton'},
- {id:'walk',title:'走位排练',words:'走位排练 演员 动作 倒计时 我的角色',target:'#rehearseMode',fallback:'#castModeTab',action:'mode-rehearse'},
- {id:'role',title:'我的角色',words:'选演员 演员倒计时 下一次移动',path:'走位排练',mode:'rehearse',target:'#stageRehearsalRoleField',fallback:'#rehearseMode'},
- {id:'sing',title:'练歌',words:'歌词 练声 唱歌 声部',target:'#singMode',fallback:'#castModeTab',action:'mode-sing'},
- {id:'harmony',title:'和声练习',words:'声部 谱 唱段 音符 钢琴 试听',path:'练歌',mode:'sing',target:'#singVocalMode',fallback:'#singMode'},
- {id:'repeat',title:'循环练习',words:'重复 循环 歌词 指定片段',path:'练歌',mode:'sing',target:'[data-action="sing-passage"]'},
- {id:'video',title:'排练视频',words:'录像 视频 回看 复盘',target:'#songVideoMode',fallback:'#castModeTab',action:'mode-song-video'},
+ {id:'walk',title:'练戏与切换歌曲',words:'练戏 切换歌曲 曲目 换歌 选歌 只读',target:'#castModeTab',fallback:'#stageSongPicker',action:'mode-cast'},
  {id:'alignment',title:'检查站位对齐',words:'纠正走位 整理站位 横排 竖排 中心线 等距',path:'编排',mode:'edit',target:'.alignment-launch button',menu:'.stage-tools',action:'alignment-check'},
- {id:'video-add',title:'添加视频',words:'导入录像 上传视频 视频文件',path:'排练视频',mode:'song-video',target:'#songVideoAdd'},
  {id:'light',title:'灯光提示',words:'控灯 提词 提醒 灯光 倒数 洋葱皮 涂鸦',target:'#reminderMode',action:'mode-reminder'},
  {id:'light-add',title:'添加提醒',words:'新增灯光提示 倒计时 跟随歌词 Cue',path:'灯光提示',mode:'reminder',target:'#reminderEdit',action:'reminder-add'},
  {id:'audio',title:'连接音乐',words:'无声 配乐 BGM 导入音频 MP3',path:'编排',mode:'edit',target:'#audioButton'},
@@ -166,7 +160,7 @@ const tutorialSteps=[
  {id:'files',title:'先认识「更多」菜单',text:'点高亮的「⋯」，就能找到导入走台和设置。可以用当前演出继续练习。',done:'已经找到导入入口。',target:'.app-menu > summary'},
  {id:'stage',title:'在舞台上选演员',text:'点一个演员圆点，看看所选角色和他的动作如何显示。',empty:'当前没有可选的演员。舞台上的圆点会显示每个人的站位。',mode:'edit',target:'#stage [data-entity]',fallback:'#stageWrap'},
  {id:'timeline',title:'在时间轴上定位',text:'点时间刻度或拖播放指针，看看舞台上的站位如何跟着变。',fallbackText:'点播放时间，输入一个时间，看看演员的位置怎样变化。',mode:'edit',panel:'timeline',target:'#bottomContent .ruler',fallback:'#currentTime'},
- {id:'role',title:'排练时选自己的角色',text:'打开「我的角色」选一个人，就能看他的下一次移动和备注。',empty:'本曲目还没有参演角色。有演员的曲目会在舞台上方显示「我的角色」。',mode:'rehearse',target:'#stageRehearsalRole',fallback:'#rehearseMode'},
+ {id:'role',title:'切换歌曲',text:'舞台上方的「曲目」可以换歌。左侧「曲目」列表也可以。练戏时也可以换歌，但不能改走位。',empty:'这场演出还没有曲目。',mode:'edit',target:'#stageSongPicker',fallback:'#leftTabs'},
  {id:'search',title:'忘记入口时，查找功能',text:'点放大镜，试输「时间轴」或你想做的事。关闭查找后就能回来完成教程。',done:'已打开功能查找。',target:'#featureFindButton'}
 ];
 const tutorialCompleted=new Set();
@@ -178,7 +172,7 @@ function tutorialTarget(step){
  if(step.id==='files'&&$('.app-menu')?.open)
   return visibleHelpControl('.app-menu [data-action="open"]',step.target);
  if(step.mode&&$('[data-action="mode-'+step.mode+'"]')?.getAttribute('aria-pressed')!=='true')
-  return visibleHelpControl(step.mode==='edit'?'#editMode':'#rehearseMode','#castModeTab');
+  return visibleHelpControl('#editMode','#stageSongPicker');
  return visibleHelpControl(step.target,step.fallback,step.id==='stage'?'#editMode':null);
 }
 function tutorialTargetBounds(node){

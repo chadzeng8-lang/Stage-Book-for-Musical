@@ -193,7 +193,7 @@ function renderShowStageSVG(s, q) {
  const laidOut = typeof computeActorDisplayLayout === 'function'
   ? computeActorDisplayLayout(s.stage, rawItems, { visualScale })
   : rawItems.map(item => ({ ...item, queued: false, crowded: false }));
- const r = Math.max(3.2, 10 / visualScale);
+ const r = Math.max(1.8, 5.8 / visualScale);
  for (const item of laidOut) {
   const { ent, pos } = item;
   const label = String(ent.label || ent.name || '?');

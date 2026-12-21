@@ -1148,10 +1148,6 @@
       if (typeof singing !== 'undefined' && singing && typeof exitSinging === 'function') exitSinging();
       if (typeof songVideoOpen !== 'undefined' && songVideoOpen && typeof leaveSongVideo === 'function') leaveSongVideo();
       if (typeof openReminder === 'function') openReminder();
-    } else if (pref.kind === 'sing') {
-      if (typeof reminderOpen !== 'undefined' && reminderOpen && typeof leaveReminder === 'function') leaveReminder();
-      if (typeof songVideoOpen !== 'undefined' && songVideoOpen && typeof leaveSongVideo === 'function') leaveSongVideo();
-      if (typeof enterSinging === 'function') enterSinging();
     } else {
       if (typeof reminderOpen !== 'undefined' && reminderOpen && typeof leaveReminder === 'function') leaveReminder();
       if (typeof singing !== 'undefined' && singing && typeof exitSinging === 'function') exitSinging();
@@ -1186,7 +1182,6 @@
       ${cast.length ? `<div class="team-station-grid">${castButtons}</div>` : ''}
       <div class="team-station-crew">
         <button type="button" id="teamStationLighting">${esc(tr('灯光台（进灯光提示）'))}</button>
-        <button type="button" id="teamStationSing">${esc(tr('练歌（大字歌词）'))}</button>
       </div>
       <p class="footer-note" style="margin:0">${esc(tr('排练厅联排时默认静音跟排，避免多台手机外放回声；戴耳机可在详情里开启本机伴奏。'))}</p>
       <div class="dialogactions"><button type="button" id="teamStationSkip">${esc(tr('先直接看走台'))}</button></div>
@@ -1202,10 +1197,6 @@
     $('#teamStationLighting')?.addEventListener('click', () => {
       closeModal();
       applyClientStation({ kind: 'lighting' }, { save: true });
-    });
-    $('#teamStationSing')?.addEventListener('click', () => {
-      closeModal();
-      applyClientStation({ kind: 'sing' }, { save: true });
     });
     $('#teamStationSkip')?.addEventListener('click', () => {
       closeModal();

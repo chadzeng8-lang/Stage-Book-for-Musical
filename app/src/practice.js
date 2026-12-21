@@ -134,6 +134,7 @@ function syncCastRoleToSinging(actorId){
 function saveSingingPrefs(){try{localStorage.setItem(singingPrefsKey(),JSON.stringify({roles:singingRoles,size:singingSize,lead:singingLead}));}catch{}}
 function singingSongWillChange(){if(typeof singingMyOnly!=='undefined')singingMyOnly=false;if(typeof stopSingRecordingIfActive==='function')stopSingRecordingIfActive();vocalStop(true);loop=null;singingRange=null;singingAnchor=null;}
 function enterSinging(){
+ return;
  if(singing)return;
  singingContext={identity:showId+'/'+songId,rehearsal,tool,stagePhase,selected:[...selected],selectedCue,inspect:{...inspect},bottomTab,lyricDockVisible,loop:loop&&{...loop},lead:$('#leadIn').value};
  singleStepEnd=null;loop=null;singingRange=null;singing=true;rehearsal=true;stagePhase='live';tool='select';$('#leadIn').value='0';singingFollow=true;singingIdentity='';renderAll();
@@ -145,10 +146,10 @@ function exitSinging(mode=null){
  else{const at=current;rehearsal=false;prepareHumanScene();positionMusicCursor(at);if(context)$('#leadIn').value=context.lead;}
  if(mode!==null){rehearsal=mode==='mode-rehearse';tool='select';stagePhase=rehearsal?'live':'end';}
  singingContext=null;renderAll();
- if(mode===null)$('#singMode').focus();
+ if(mode===null)$('#singMode')?.focus();
 }
 function renderSinging(){
- $('#workspace').classList.toggle('singing',singing);document.body.classList.toggle('singing-mode',singing);$('#singingPanel').classList.toggle('hidden',!singing);$('#singMode').classList.toggle('selected',singing);$('#singMode').setAttribute('aria-pressed',String(singing));
+ $('#workspace').classList.toggle('singing',singing);document.body.classList.toggle('singing-mode',singing);$('#singingPanel').classList.toggle('hidden',!singing);$('#singMode')?.classList.toggle('selected',singing);$('#singMode')?.setAttribute('aria-pressed',String(singing));
  if(!singing)return;
  if(!song()?.vocalPractice?.clips.length){vocalStop(true);singingVocal=false;}
  const identity=showId+'/'+songId;if(identity!==singingIdentity){singingIdentity=identity;singingSignature='';singingActive='';singingAnchor=null;singingFollow=true;loadSingingPrefs();loadSingingNotes();}

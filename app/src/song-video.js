@@ -137,7 +137,7 @@ function renderSongVideo(){
  $('#workspace').classList.toggle('song-video-mode',songVideoOpen);
  document.body.classList.toggle('song-video-active',songVideoOpen);
  panel.classList.toggle('hidden',!songVideoOpen);
- tab.classList.toggle('selected',songVideoOpen);tab.setAttribute('aria-pressed',String(songVideoOpen));
+ tab?.classList.toggle('selected',songVideoOpen);tab?.setAttribute('aria-pressed',String(songVideoOpen));
  if(!songVideoOpen)return;
  const q=song(),record=q?.rehearsalVideo,picker=$('#songVideoSong');
  const options=show().songs.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.title)+'</option>').join('');
@@ -169,6 +169,7 @@ function updateSongVideoFullscreenButton(){
 function exitSongVideoFullscreen(){return songVideoPresentation.exit();}
 function toggleSongVideoFullscreen(){if(song()?.rehearsalVideo||songVideoPresentation.active())return songVideoPresentation.toggle();}
 function openSongVideo(){
+ return;
  if(songVideoOpen)return;
  if(singing)exitSinging();
  pause();songVideoOpen=true;renderAll();
@@ -181,7 +182,7 @@ function handleSongVideoKey(e,typing,cmd){
  if(cmd&&['z','y','o'].includes(e.key.toLowerCase()))return false;
  if(e.key==='Escape'&&(!typing||songVideoPresentation.active())){
   if(songVideoPresentation.active())void exitSongVideoFullscreen();
-  else{leaveSongVideo();renderAll();$('#songVideoMode').focus();}
+  else{leaveSongVideo();renderAll();$('#songVideoMode')?.focus();}
   e.preventDefault();
  }else if(e.code==='Space'&&!typing&&!e.target.closest?.('button,select,input')){
   e.preventDefault();if(!e.repeat)void toggleSongVideo();
@@ -237,7 +238,7 @@ async function songVideoAction(a){
   }
   break;
  }
- case 'song-video-exit':leaveSongVideo();renderAll();$('#songVideoMode').focus();break;
+ case 'song-video-exit':leaveSongVideo();renderAll();$('#songVideoMode')?.focus();break;
  case 'song-video-play':await toggleSongVideo();break;
  case 'song-video-fullscreen':await toggleSongVideoFullscreen();break;
  case 'song-video-mark-start':setSongVideoPoint('start',songVideoPlayer.currentTime);break;

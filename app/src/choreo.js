@@ -87,7 +87,7 @@ function snapFacingAngle(q,entityId,rawDeg,origin){
 function choreoStageUnderlayHTML(q,visualScale){
  const t=choreoViewTime();
  let html='';
- const baseR=Math.max(3.3,11/visualScale);
+ const baseR=Math.max(1.8,6.2/visualScale);
 
  // A. Dance state small ripples (小涟漪) & Beat-hit big golden ripples (大涟漪)
  for(const item of C.activeEffects(q,t)){

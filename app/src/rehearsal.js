@@ -127,7 +127,7 @@ function renderSessionList(){
   const id=button.dataset.sessionOpen||button.dataset.sessionRemove||button.dataset.sessionCheck,ref=show().rehearsalList?.find(n=>n.id===id);if(!ref)return;
   if(button.dataset.sessionRemove){mutate(()=>{show().rehearsalList=show().rehearsalList.filter(n=>n!==ref);});sessionSelected.delete(id);renderSessionList();}
   else if(button.dataset.sessionCheck){mutate(()=>ref.checkedFingerprint=C.noteSource(show(),ref).fingerprint);renderSessionList();}
-  else {const r=C.noteSource(show(),ref);closeModal();rehearsal=false;if(ref.songId&&ref.songId!==songId)await switchSong(ref.songId);if(r.start!=null)seek(r.start);if(r.cue)selectedCue=r.cue.id;inspectObject(ref.sourceType,ref.sourceId);renderAll();}
+  else {const r=C.noteSource(show(),ref);closeModal();if(typeof readOnlyView!=='function'||!readOnlyView())rehearsal=false;if(ref.songId&&ref.songId!==songId)await switchSong(ref.songId);if(r.start!=null)seek(r.start);if(r.cue)selectedCue=r.cue.id;if(typeof readOnlyView!=='function'||!readOnlyView())inspectObject(ref.sourceType,ref.sourceId);renderAll();}
  };
 }
 function newSessionNote(){

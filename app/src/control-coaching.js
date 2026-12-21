@@ -4,8 +4,6 @@ const controlCoachGroups=[
  [['export','export-all'],'share','把演出打包给其他人。'],
  [['mode-edit','tool-initial','tool-select'],'stage','在舞台上摆角色和走位路径。'],
  [['mode-rehearse'],'walk','选一个角色，看他接下来怎么走。'],
- [['mode-sing'],'lyrics','跟着歌词练唱，或单独练声部。'],
- [['mode-song-video'],'video','看实录，重放需要复习的片段。'],
  [['mode-reminder'],'cue','跟着倒计时看下一条灯光提示。'],
  [['feature-find'],'search','输入想做的事，找到对应入口。'],
  [['play','reminder-play','song-video-play','vocal-play'],'play','开始或暂停当前位置的播放。'],

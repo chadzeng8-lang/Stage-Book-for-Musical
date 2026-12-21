@@ -274,7 +274,7 @@ function propStageHandheldLayerHTML(q,visualScale,dragState=null){
  const t=propEditTime();
  const handProps=(q.propIds||[]).map(id=>s.props.find(p=>p.id===id)).filter(en=>en&&C.propKind(en)==='hand');
  if(!handProps.length&&!dragState?.dropTarget)return '';
- const actorR=Math.max(3.3,11/visualScale);
+ const actorR=Math.max(1.8,6.2/visualScale);
  const pillH=Math.max(2.9,9.6/visualScale);
  const fontSize=Math.max(1.85,6.2/visualScale);
  let html='<g class="stage-hand-props-layer">';

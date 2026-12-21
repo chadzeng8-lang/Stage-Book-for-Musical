@@ -195,15 +195,17 @@ input:hover,textarea:hover,select:hover{border-color:var(--muted)}
 .mode-guide-footer button:not(.gold){color:var(--muted)}
 .mode-guide-footer button.gold{color:var(--accent-ink)}
 @media(max-width:600px){#modeGuideButton{margin:0 2px;min-width:26px}}
-.stage-rehearsal-role{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);min-width:0}
-.stage-rehearsal-role select{max-width:min(42vw,230px);min-width:0}
+.stage-rehearsal-role,.stage-song-switch{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);min-width:0}
+.stage-rehearsal-role select,.stage-song-switch select{max-width:min(42vw,230px);min-width:0}
+.stage-song-switch select{max-width:min(48vw,260px)}
 .workspace.rehearsing .stage-tools .human-tools,
 .workspace.rehearsing .stage-tools .toolgroup,
 .workspace.rehearsing .alignment-launch,
 .workspace.rehearsing .lyrics-dock-tools :is([data-action="lyrics"],[data-action="add-lyric"]),
 .workspace.rehearsing .transport [data-action="lyrics"],
 .workspace.rehearsing .lyricslist :is([data-action="lyrics"],[data-action="add-lyric"],[data-inspect="lyric"]),
-.workspace.rehearsing .cuebar .clip-edge{display:none}
+.workspace.rehearsing .cuebar .clip-edge,
+.workspace.rehearsing .transport :is(#audioButton,#tapEditToggle,#stepPauseButton){display:none}
 @media(max-width:1150px){
  .workspacebar{height:74px;align-content:flex-start;flex-wrap:wrap}
  .workspacebar>button[data-action="search"],.workspacebar>#issuesButton{display:none}

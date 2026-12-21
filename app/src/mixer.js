@@ -392,6 +392,7 @@ const StagebookMixer = (() => {
  }
 
  function mutateMix(updater) {
+  if (typeof readOnlyView === 'function' && readOnlyView()) { refuseReadOnly(); return; }
   const q = song();
   if (!q) return;
   const next = songMix(q);
@@ -652,6 +653,7 @@ const StagebookMixer = (() => {
    }
   };
   root.oninput = e => {
+   if (typeof readOnlyView === 'function' && readOnlyView()) { refreshMixerDialogUI(); return; }
    const input = e.target;
    if (input?.dataset?.mxLevel) {
     const k = input.dataset.mxLevel, val = Math.max(0, Math.min(1, Number(input.value) / 100));
@@ -677,6 +679,7 @@ const StagebookMixer = (() => {
    }
   };
   root.onchange = e => {
+   if (typeof readOnlyView === 'function' && readOnlyView() && e.target?.id !== 'mxDemoSelect') { refreshMixerDialogUI(); return; }
    if (e.target?.id === 'mxDemoSelect') {
     if (e.target.value === '') stopDemo();
     else void previewDemo(Number(e.target.value));
