@@ -4,10 +4,15 @@
 
 const StagebookMixer = (() => {
  const STEM_META = Object.freeze([
-  { kind: 'lead', label: '主唱', short: 'Lead' },
-  { kind: 'harmony', label: '和声', short: 'Harm' },
-  { kind: 'instrumental', label: '伴奏', short: 'Inst' }
+  { kind: 'instrumental', label: '伴奏', short: 'Inst' },
+  { kind: 'lead', label: '分离人声', short: 'Lead' }
  ]);
+
+ function stemLabel(q, kind) {
+  const info = q?.stems?.[kind];
+  if (info?.label) return info.label;
+  return STEM_META.find(m => m.kind === kind)?.label || info?.originalName || kind;
+ }
 
  let audioCtx = null;
  let decodedCache = new Map(); // cacheKey -> AudioBuffer
@@ -21,6 +26,48 @@ const StagebookMixer = (() => {
  let playGen = 0;
  let stemLoading = false;
  const liveMixerSliders = new WeakSet();
+ let demoURL = null;
+ let demoGeneration = 0;
+
+ function stopDemo() {
+  demoGeneration++;
+  const player = $('#mxDemoPlayer');
+  if (player) { player.pause(); player.removeAttribute('src'); player.load(); }
+  if (demoURL) URL.revokeObjectURL(demoURL);
+  demoURL = null;
+ }
+
+ async function previewDemo(index) {
+  stopDemo();
+  const generation = demoGeneration, q = song(), s = show();
+  const ref = q?.vocalDemos?.[index], player = $('#mxDemoPlayer');
+  if (!ref || !player) return;
+  if (playing) pause();
+  try {
+   const file = await resourceFile(`shows/${s.id}/songs/${q.id}/${ref.file}`);
+   if (generation !== demoGeneration || q !== song() || !player.isConnected) return;
+   if (!file) throw Error(tr('示范音频文件缺失，请重新导入完整演出包。'));
+   demoURL = URL.createObjectURL(new Blob([file], { type: assetMimeType(ref.file) }));
+   player.src = demoURL;
+   await player.play();
+  } catch (err) {
+   if (generation === demoGeneration) toast(err.message);
+  }
+ }
+
+ function vocalReferencesHTML(q) {
+  const demos = q?.vocalDemos || [], scores = q?.vocalScores || [];
+  if (!demos.length && !scores.length && !q?.vocalSourceNote) return '';
+  return `<section class="mx-master-card">
+   <strong>${esc(tr('人声排练素材'))}</strong>
+   ${q.vocalSourceNote ? `<p class="muted">${esc(q.vocalSourceNote)}</p>` : ''}
+   ${demos.length ? `<label class="field"><span>${esc(tr('蝶人分声部 · 音乐指导 demo'))}</span>
+    <select id="mxDemoSelect"><option value="">${esc(tr('选择声部与唱段'))}</option>${demos.map((d, i) => `<option value="${i}">${esc(d.name)}</option>`).join('')}</select></label>
+    <audio id="mxDemoPlayer" controls preload="none" style="width:100%"></audio>
+    <p class="muted">${esc(tr('示范按原录音独立试听，尚未与整曲伴奏对齐。选择示范会暂停排练播放。'))}</p>` : ''}
+   ${scores.map(ref => /^https:\/\/drive\.google\.com\//.test(ref.url) ? `<a href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${esc(ref.name)}</a>` : '').join(' · ')}
+  </section>`;
+ }
 
  function ensureContext() {
   if (audioCtx) return audioCtx;
@@ -35,16 +82,18 @@ const StagebookMixer = (() => {
  }
 
  function songMix(q = song()) {
-  return C.normalizeStemMix(q?.stemMix);
+  const mix = C.normalizeStemMix(q?.stemMix);
+  for (const k of C.stemKinds(q)) mix.tracks[k] ||= {level:1,muted:false,solo:false};
+  return mix;
  }
 
  function attachedStemKinds(q = song()) {
   if (!q?.stems || typeof q.stems !== 'object') return [];
-  return C.STEM_KINDS.filter(k => Boolean(q.stems[k]?.file));
+  return C.stemKinds(q).filter(k => Boolean(q.stems[k]?.file));
  }
 
  function decodedStemKinds() {
-  return C.STEM_KINDS.filter(k => activeBuffers.has(k));
+  return [...activeBuffers.keys()];
  }
 
  function effectiveSource(q = song()) {
@@ -193,7 +242,7 @@ const StagebookMixer = (() => {
      buf = await ctx.decodeAudioData(raw.slice(0));
      if (gen !== stemLoadGeneration || key !== currentSongKey()) return false;
      decodedCache.set(cacheKey, buf);
-     if (decodedCache.size > 12) decodedCache.delete(decodedCache.keys().next().value);
+     if (decodedCache.size > 48) decodedCache.delete(decodedCache.keys().next().value);
     }
     loaded.set(kind, buf);
    } catch (err) {
@@ -216,7 +265,7 @@ const StagebookMixer = (() => {
   const mix = songMix();
   const gains = C.effectiveStemGains(mix, decodedStemKinds());
   const now = audioCtx.currentTime;
-  for (const k of C.STEM_KINDS) {
+  for (const k of C.stemKinds(song())) {
    const node = activeRun.trackGains[k];
    if (node) node.gain.setTargetAtTime(gains[k] * gains.headroomGain, now, 0.015);
   }
@@ -230,6 +279,7 @@ const StagebookMixer = (() => {
  }
 
  async function startPlayback(offsetSec, playbackRate = 1) {
+  stopDemo();
   stopPlayback();
   const gen = ++playGen;
   if (!isStemsActive()) return false;
@@ -355,15 +405,15 @@ const StagebookMixer = (() => {
  function applyQuickPreset(preset) {
   mutateMix(m => {
    m.source = 'stems';
-   for (const k of C.STEM_KINDS) { m.tracks[k].muted = false; m.tracks[k].solo = false; m.tracks[k].level = 1; }
-   if (preset === 'karaoke') { m.tracks.lead.muted = true; }
-   else if (preset === 'harmony') { m.tracks.harmony.solo = true; }
-   else if (preset === 'lead-focus') { m.tracks.instrumental.level = 0.45; m.tracks.harmony.level = 0.65; }
+   for (const k of C.stemKinds(song())) { m.tracks[k].muted = false; m.tracks[k].solo = false; m.tracks[k].level = 1; }
+   if (preset === 'karaoke') { for (const k of C.stemKinds(song())) m.tracks[k].muted = k !== 'instrumental'; }
+   else if (preset === 'voices') { for (const k of C.stemKinds(song())) m.tracks[k].muted = k === 'instrumental'; }
+   else if (preset === 'lead-focus') { m.tracks.instrumental.level = 0.45; for (const k of C.stemKinds(song()).filter(k => k !== 'instrumental')) m.tracks[k].level = 1; }
   });
  }
 
  async function importStemFile(kind, file) {
-  if (!file || !C.STEM_KINDS.includes(kind)) return false;
+  if (!file || !C.isStemKind(kind)) return false;
   const ext = (file.name.split('.').pop() || 'mp3').toLowerCase();
   if (!['mp3', 'wav', 'm4a', 'ogg', 'flac'].includes(ext) || !file.size) {
    toast(tr('请选择有效的音频文件（MP3 / WAV / M4A / OGG / FLAC）。'));
@@ -377,7 +427,7 @@ const StagebookMixer = (() => {
   mutate(() => {
    pendingAssets.set(assetKey, file);
    q.stems ||= {};
-   q.stems[kind] = { file: relative, originalName: file.name };
+   q.stems[kind] = { file: relative, originalName: file.name, label: q.stems[kind]?.label || file.name.replace(/\.[^.]+$/, '') };
    if (!q.stemMix) q.stemMix = C.defaultStemMix();
    q.stemMix.source = 'stems';
    if (q.mode === 'steps' && !q.cues.length) q.mode = 'timed';
@@ -386,7 +436,7 @@ const StagebookMixer = (() => {
   await loadStemsForCurrentSong();
   renderAll();
   saveDraft();
-  toast(ui`已载入${tr(STEM_META.find(m => m.kind === kind)?.label || kind)}分轨：${file.name}`);
+  toast(ui`已载入${tr(stemLabel(q, kind))}分轨：${file.name}`);
   return true;
  }
 
@@ -402,17 +452,80 @@ const StagebookMixer = (() => {
   void loadStemsForCurrentSong().then(() => { renderAll(); refreshMixerDialogUI(); });
  }
 
- function renderMixerStatus() {
-  const btn = $('#mixerButton');
+ function hasScoreTrackPair(q = song()) {
+  return Boolean(q?.audio?.file && q?.stems?.instrumental?.file);
+ }
+
+ function scoreTrackMode(q = song()) {
+  if (!hasScoreTrackPair(q)) return null;
+  return effectiveSource(q) === 'original' ? 'original' : 'accompaniment';
+ }
+
+ function renderScoreTrackButton() {
+  const btn = $('#scoreTrackButton');
   if (!btn) return;
   const q = song();
-  const count = attachedStemKinds(q).length;
-  const active = isStemsActive(q);
-  btn.classList.toggle('selected', active);
-  setText(btn, count ? ui`混音 (${count})` : tr('混音台'));
-  btn.title = active
-   ? tr('多轨混音已启用，点击打开混音台')
-   : tr('导入主唱 / 和声 / 伴奏本地分轨，支持静音、独奏与防爆音均衡');
+  const ready = hasScoreTrackPair(q);
+  const mode = scoreTrackMode(q);
+  btn.disabled = !ready;
+  btn.classList.toggle('hidden', !ready);
+  btn.classList.toggle('is-original', mode === 'original');
+  btn.classList.toggle('is-accompaniment', mode === 'accompaniment');
+  btn.setAttribute('aria-pressed', String(mode === 'original'));
+  if (!ready) {
+   setText(btn, tr('伴奏'));
+   btn.title = tr('当前曲目尚未同时载入原声带与伴奏');
+   return;
+  }
+  setText(btn, mode === 'original' ? tr('原声带') : tr('伴奏'));
+  btn.title = mode === 'original'
+   ? tr('当前：原声带。点击切换到伴奏')
+   : tr('当前：伴奏。点击切换到原声带');
+ }
+
+ async function toggleScoreTrack() {
+  const q = song();
+  if (!hasScoreTrackPair(q)) {
+   toast(tr('请先为当前曲目同时准备原声带与伴奏。'));
+   return false;
+  }
+  const wasPlaying = playing;
+  const at = current;
+  if (playing) pause();
+  const next = scoreTrackMode(q) === 'original' ? 'stems' : 'original';
+  mutateMix(m => {
+   m.source = next;
+   if (next === 'stems') {
+    for (const k of C.stemKinds(song())) {
+     const female = /女调/.test(stemLabel(song(), k));
+     const hasMale = C.stemKinds(song()).some(other => /男调/.test(stemLabel(song(), other)) && stemLabel(song(), other).replace(/\s*男调/, '') === stemLabel(song(), k).replace(/\s*女调/, ''));
+     m.tracks[k].muted = female && hasMale;
+     m.tracks[k].solo = false;
+     m.tracks[k].level = 1;
+    }
+   }
+  });
+  await loadAudio();
+  seek(at);
+  renderScoreTrackButton();
+  toast(next === 'original' ? tr('已切换到原声带') : tr('已切换到伴奏'));
+  if (wasPlaying) void play(true);
+  return true;
+ }
+
+ function renderMixerStatus() {
+  const btn = $('#mixerButton');
+  if (btn) {
+   const q = song();
+   const count = attachedStemKinds(q).length;
+   const active = isStemsActive(q);
+   btn.classList.toggle('selected', active);
+   setText(btn, count ? ui`混音 (${count})` : tr('混音台'));
+   btn.title = active
+    ? tr('多轨混音已启用，点击打开混音台')
+    : tr('按角色与伴奏分轨混音，支持静音、独奏与防爆音均衡');
+  }
+  renderScoreTrackButton();
  }
 
  function startMeterLoop() {
@@ -421,7 +534,7 @@ const StagebookMixer = (() => {
    if (!activeRun) return;
    const dlg = $('#dialog');
    if (dlg?.open && $('#mixerDialogRoot')) {
-    for (const k of C.STEM_KINDS) {
+    for (const k of C.stemKinds(song())) {
      const pk = readPeak(activeRun.trackAnalysers[k]);
      const bar = $('#mxMeter-' + k);
      const txt = $('#mxPeak-' + k);
@@ -448,9 +561,9 @@ const StagebookMixer = (() => {
   const attached = attachedStemKinds(q);
   const src = effectiveSource(q);
   const scan = scanResults.get(currentSongKey());
-  const channels = STEM_META.map(({ kind, label }) => {
+  const channels = C.stemKinds(q).map(kind => ({ kind, label: stemLabel(q, kind) })).map(({ kind, label }) => {
    const fileInfo = q?.stems?.[kind];
-   const trk = mix.tracks[kind];
+   const trk = mix.tracks[kind] || {level:1,muted:false,solo:false};
    const loaded = activeBuffers.has(kind);
    return `<div class="mx-channel ${fileInfo ? 'has-file' : ''}">
     <div class="mx-ch-head">
@@ -481,12 +594,13 @@ const StagebookMixer = (() => {
     <div class="mx-presets">
      <button type="button" class="tiny" data-mx-preset="all" ${!attached.length ? 'disabled' : ''}>${esc(tr('全部'))}</button>
      <button type="button" class="tiny" data-mx-preset="karaoke" ${!attached.length ? 'disabled' : ''}>${esc(tr('纯伴奏'))}</button>
-     <button type="button" class="tiny" data-mx-preset="harmony" ${!attached.length ? 'disabled' : ''}>${esc(tr('独奏和声'))}</button>
-     <button type="button" class="tiny" data-mx-preset="lead-focus" ${!attached.length ? 'disabled' : ''}>${esc(tr('突显主唱'))}</button>
+     <button type="button" class="tiny" data-mx-preset="voices" ${!attached.length ? 'disabled' : ''}>${esc(tr('仅人声'))}</button>
+     <button type="button" class="tiny" data-mx-preset="lead-focus" ${!attached.length ? 'disabled' : ''}>${esc(tr('突显人声'))}</button>
     </div>
    </div>
-   <p class="muted mx-note">${esc(tr('纯本地离线混音：给同一首歌导入对齐的主唱、和声、伴奏文件后，排练播放会自动同步分轨；静音优先于独奏。'))}</p>
+   <p class="muted mx-note">${esc(tr('各声部与伴奏共用整曲时间轴；没有演唱的部分保持静音。M 静音，S 独奏。'))}</p>
    <div class="mx-channels">${channels}</div>
+   ${q?.vocalSourceNote ? `<p class="muted mx-note">${esc(q.vocalSourceNote)}</p>` : ''}
    <section class="mx-master-card">
     <div class="mx-master-head">
      <strong>${esc(tr('总输出 & 防爆音保护'))}</strong>
@@ -563,6 +677,11 @@ const StagebookMixer = (() => {
    }
   };
   root.onchange = e => {
+   if (e.target?.id === 'mxDemoSelect') {
+    if (e.target.value === '') stopDemo();
+    else void previewDemo(Number(e.target.value));
+    return;
+   }
    if (e.target) liveMixerSliders.delete(e.target);
    if (e.target?.id === 'mxMasterToggle') {
     mutateMix(m => { m.master = e.target.checked; });
@@ -574,12 +693,15 @@ const StagebookMixer = (() => {
 
  function refreshMixerDialogUI() {
   if (!$('#dialog')?.open || !$('#mixerDialogRoot')) return;
+  stopDemo();
   $('#dialogBody').innerHTML = mixerDialogHTML();
   bindMixerDialog();
  }
 
  function openMixerDialog() {
+  stopDemo();
   modal(tr('多轨伴奏混音台'), mixerDialogHTML());
+  $('#dialog').addEventListener('close', stopDemo, { once: true });
   bindMixerDialog();
  }
 
@@ -595,6 +717,10 @@ const StagebookMixer = (() => {
   decodedStemKinds,
   effectiveSource,
   isStemsActive,
+  hasScoreTrackPair,
+  scoreTrackMode,
+  toggleScoreTrack,
+  renderScoreTrackButton,
   stemDuration,
   isLoading: () => stemLoading,
   analyzeBuffers,

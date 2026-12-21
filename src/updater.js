@@ -435,38 +435,29 @@
  }
 
  async function updaterAction(a){
-  if(a==='check-updates'){await checkForUpdates({manual:true});return true;}
-  if(a==='update-recheck'){await checkForUpdates({manual:true});return true;}
-  if(a==='update-open-dialog'){openUpdateDialog();return true;}
-  if(a==='update-download'){await downloadUpdate();return true;}
-  if(a==='update-open-release'){await openReleasePage();return true;}
-  if(a==='update-dismiss-banner'){clearTransientTimer();state.transientNotice=false;state.bannerDismissed=true;renderUpdateBanner();return true;}
-  if(a==='update-ignore-version'){
-   if(state.latest?.version)writeDismissedVersion(state.latest.version);
-   state.bannerDismissed=true;renderUpdateBanner();closeModal();
-   toast(tr('已忽略此版本提示，可随时在菜单里手动检查更新。'));
-   return true;
-  }
-  if(a==='update-open-file'){
-   if(state.downloadedPath&&globalThis.StagebookDesktop?.openDownloadedUpdate){
-    await globalThis.StagebookDesktop.openDownloadedUpdate(state.downloadedPath);
-   }
-   return true;
-  }
-  if(a==='update-reveal-file'){
-   if(state.downloadedPath&&globalThis.StagebookDesktop?.revealDownloadedUpdate){
-    await globalThis.StagebookDesktop.revealDownloadedUpdate(state.downloadedPath);
-   }
+  // Update checks disabled for this project build.
+  if(a==='check-updates'||a==='update-recheck'||a==='update-open-dialog'||a==='update-download'||a==='update-open-release'||a==='update-dismiss-banner'||a==='update-ignore-version'||a==='update-open-file'||a==='update-reveal-file'){
+   hideUpdateUi();
    return true;
   }
   return false;
  }
 
+ function hideUpdateUi(){
+  clearTransientTimer();
+  state.status='idle';
+  state.latest=null;
+  state.transientNotice=false;
+  state.bannerDismissed=true;
+  state.downloading=false;
+  state.downloadedPath='';
+  renderUpdateBanner();
+  const bar=document.getElementById('updateBanner');
+  if(bar){bar.classList.add('hidden');bar.innerHTML='';}
+ }
+
  function initOnBoot(){
-  const autoEnabled=typeof operationPrefs==='undefined'?true:Boolean(operationPrefs.autoCheckUpdates);
-  if(!autoEnabled)return;
-  // Brief delay lets initial stage paint smoothly, then displays subtle checking status
-  setTimeout(()=>{void checkForUpdates({manual:false});},650);
+  hideUpdateUi();
  }
 
  globalThis.StagebookUpdater={

@@ -12,7 +12,7 @@ function loadSingingNotes(){
  }catch{}
 }
 function singingNoteDialog(id){
- const line=lyricById(id);
+ const line=singingLyricById(id);
  if(!line)return;
  pause();
  const key=singingNotesKey(),previous=singingNotes.get(id);
@@ -51,6 +51,66 @@ function lyricSegments(l){
  const result=[];if(matches[0].index)result.push({text:text.slice(0,matches[0].index),roles:explicit||[]});
  matches.forEach((m,i)=>result.push({text:text.slice(m.index,matches[i+1]?.index??text.length),roles:explicit||labelSingers(m[1])}));return result;
 }
+function lyricNorm(text){
+ return String(text||'').replace(/歌词上传[:：].*$/,'').replace(/[（）()]/g,'').replace(/[*＊]\s*\d+/g,'').replace(/[\s，。？！、；：,.!?;:…·—\-“”"'‘’]/g,'');
+}
+function lyricMatch(stageText,singText){
+ const a=lyricNorm(stageText),b=lyricNorm(singText);
+ if(!a||!b)return false;
+ if(a===b)return true;
+ const short=Math.min(a.length,b.length),long=Math.max(a.length,b.length);
+ if(short/long<0.55)return false;
+ return a.includes(b)||b.includes(a);
+}
+function alignSingLines(staging,texts){
+ const anchors=[...(staging||[])].filter(line=>lyricNorm(line.text)).sort((a,b)=>a.start-b.start||a.end-b.end);
+ const matched=texts.map(()=>-1);
+ let cursor=0;
+ for(let i=0;i<texts.length;i++){
+  let found=-1;
+  for(let j=cursor;j<Math.min(anchors.length,cursor+8);j++)if(lyricMatch(anchors[j].text,texts[i])){found=j;break;}
+  if(found<0)for(let j=Math.max(0,cursor-3);j<cursor;j++)if(lyricMatch(anchors[j].text,texts[i])){found=j;break;}
+  if(found<0)continue;
+  matched[i]=found;
+  const next=texts[i+1],nextAnchor=anchors[found+1];
+  if(next&&nextAnchor&&lyricMatch(anchors[found].text,next)&&lyricMatch(nextAnchor.text,next))cursor=found+1;
+  else cursor=next&&lyricMatch(anchors[found].text,next)?found:found+1;
+ }
+ const groups=new Map();
+ matched.forEach((anchor,i)=>{if(anchor<0)return;if(!groups.has(anchor))groups.set(anchor,[]);groups.get(anchor).push(i);});
+ const lines=texts.map((text,i)=>({id:'sing-'+i,text,start:0,end:0,notes:''}));
+ for(const [anchor,indexes] of groups){
+  const line=anchors[anchor],span=Math.max(0.4,(line.end-line.start)/indexes.length);
+  indexes.forEach((index,n)=>{lines[index].start=Math.round((line.start+span*n)*1000)/1000;lines[index].end=Math.round((n===indexes.length-1?line.end:line.start+span*(n+1))*1000)/1000;});
+ }
+ for(let i=0;i<lines.length;i++){
+  if(matched[i]>=0)continue;
+  let prev=i-1;while(prev>=0&&matched[prev]<0)prev--;
+  let next=i+1;while(next<lines.length&&matched[next]<0)next++;
+  const runStart=prev+1,runEnd=next-1,count=runEnd-runStart+1,slot=i-runStart;
+  let from=prev>=0?lines[prev].end:Math.max(0,(next<lines.length?lines[next].start:4)-count*2);
+  let to=next<lines.length?lines[next].start:from+count*2;
+  if(to-from<count*0.8){from=prev>=0?lines[prev].start:from;to=next<lines.length?Math.max(lines[next].end,from+count*0.8):from+count*2;}
+  const span=Math.max(0.4,(to-from)/count);
+  lines[i].start=Math.round((from+span*slot)*1000)/1000;
+  lines[i].end=Math.round((slot===count-1?to:from+span*(slot+1))*1000)/1000;
+  if(lines[i].end<=lines[i].start)lines[i].end=lines[i].start+0.4;
+ }
+ for(let i=1;i<lines.length;i++){
+  if(lines[i].start>=lines[i-1].start)continue;
+  const dur=Math.max(0.4,lines[i].end-lines[i].start);
+  lines[i].start=lines[i-1].start;
+  lines[i].end=Math.round((lines[i].start+dur)*1000)/1000;
+ }
+ return lines;
+}
+function singingLyrics(){
+ const q=song();
+ if(Array.isArray(q?.singLyrics)&&q.singLyrics.length)return q.singLyrics;
+ if(Array.isArray(q?.singLines)&&q.singLines.length)return alignSingLines(q.lyrics||[],q.singLines);
+ return q?.lyrics||[];
+}
+function singingLyricById(id){return singingLyrics().find(line=>line.id===id)||lyricById(id);}
 function singingLineIsMine(l){return singingNotes.get(l.id)?.mine===true||lyricSegments(l).some(segment=>segment.roles.some(id=>singingRoles.includes(id)));}
 function singingRoleOptions(){
  const options=new Map((show()?.actors||[]).filter(a=>song()?.castIds.includes(a.id)).map(a=>[a.id,{id:a.id,name:displayName(a)}]));
@@ -93,7 +153,7 @@ function renderSinging(){
  if(!song()?.vocalPractice?.clips.length){vocalStop(true);singingVocal=false;}
  const identity=showId+'/'+songId;if(identity!==singingIdentity){singingIdentity=identity;singingSignature='';singingActive='';singingAnchor=null;singingFollow=true;loadSingingPrefs();loadSingingNotes();}
  const roles=singingRoleOptions(),names=roles.filter(r=>singingRoles.includes(r.id)).map(r=>r.name).join(' / ');
- const hasLyrics=!!song().lyrics.length,hasMyLines=song().lyrics.some(singingLineIsMine);
+ const hasLyrics=!!singingLyrics().length,hasMyLines=singingLyrics().some(singingLineIsMine);
  const songs=show().songs.map(q=>`<option value="${esc(q.id)}" ${q.id===songId?'selected':''}>${esc(q.title)}</option>`).join('');
  $('#singingTools').innerHTML=ui`
   <div class="singing-title">
@@ -126,11 +186,11 @@ function renderSinging(){
  if(singingVocal){renderVocalPractice();return;}
  $('#vocalPractice').classList.add('hidden');
  $('#singingList').classList.remove('hidden');
- $('#singingContext').classList.toggle('hidden',!song().lyrics.length);
- if(!song().lyrics.length)$('#singingList').style.setProperty('--lyric-edge','0px');
+ $('#singingContext').classList.toggle('hidden',!singingLyrics().length);
+ if(!singingLyrics().length)$('#singingList').style.setProperty('--lyric-edge','0px');
  $('#singingList').style.setProperty('--sing-font',singingSize+'px');
  const myOnlyFlag=typeof singingMyOnly!=='undefined'&&singingMyOnly&&hasMyLines;
- const signature=JSON.stringify([song().lyrics,singingRoles,StageI18n.language,myOnlyFlag]);
+ const signature=JSON.stringify([song().lyrics,song().singLines,song().singLyrics,singingRoles,StageI18n.language,myOnlyFlag]);
  if(signature!==singingSignature){
   const visibleLyrics=myOnlyFlag?sortedSingingLyrics().filter(singingLineIsMine):sortedSingingLyrics();
   $('#singingList').innerHTML=visibleLyrics.map(line=>{
@@ -155,7 +215,7 @@ function renderSinging(){
  }
  updateSingingFocus(true);
 }
-function sortedSingingLyrics(){return [...song().lyrics].sort((a,b)=>a.start-b.start||a.end-b.end);}
+function sortedSingingLyrics(){return [...singingLyrics()].sort((a,b)=>a.start-b.start||a.end-b.end);}
 function updateSingingFocus(force=false){
  if(!singing||singingVocal)return;$('#singingPanel').classList.toggle('singing-playing',playing);const list=sortedSingingLyrics(),active=list.filter(l=>l.start<=current&&l.end>current),key=active.map(l=>l.id).join('|');
  if(key!==singingActive||force){
@@ -182,7 +242,7 @@ function setSingingFollow(follow){
 }
 function suspendSingingFollow(){if(singing)setSingingFollow(false);}
 function seekSingingLine(id,lead=false){
- const l=lyricById(id);if(!l)return;
+ const l=singingLyricById(id);if(!l)return;
  singingAnchor=id;setSingingFollow(true);seek(Math.max(0,l.start-(lead?singingLead:0)));updateSingingFocus(true);
 }
 function navigateSinging(direction){
@@ -196,7 +256,7 @@ function singingRolesDialog(){
  $('#applySingingRoles').onclick=()=>{singingRoles=$$('[data-sing-role]:checked').map(input=>input.dataset.singRole);singingRolesManual=singingRoles.length>0;saveSingingPrefs();closeModal();renderSinging();};
 }
 function assignSingingLine(id){
- const l=lyricById(id);if(!l)return;pause();const marked=l.speakerIds||[...new Set(lyricSegments(l).flatMap(segment=>segment.roles))];
+ const l=singingLyricById(id);if(!l)return;pause();const marked=l.speakerIds||[...new Set(lyricSegments(l).flatMap(segment=>segment.roles))];
  modal(tr('指定这句的角色'),ui`<p>${esc(l.text)}</p><p class="muted">这里会保存到演出包，可以撤销。多人分唱时，用 [角色名] 分别标记对应文字。</p><div class="sing-role-list">${show().actors.map(a=>`<label class="smallcheck"><input type="checkbox" data-line-singer="${esc(a.id)}" ${marked.includes(a.id)?'checked':''}>${esc(displayName(a))}</label>`).join('')}</div><div class="dialogactions"><button id="useLyricTags">使用歌词中的标记</button><button id="applyLineSingers" class="gold">保存角色</button></div>`);
  $('#applyLineSingers').onclick=()=>{const ids=$$('[data-line-singer]:checked').map(input=>input.dataset.lineSinger);mutate(()=>{l.speakerIds=ids;},false);closeModal();singingSignature='';renderSinging();};
  $('#useLyricTags').onclick=()=>{mutate(()=>delete l.speakerIds,false);closeModal();singingSignature='';renderSinging();};
@@ -209,7 +269,7 @@ function startSingingLoop(firstId,lastId){
  pause();singleStepEnd=null;singingRange={firstId,lastId};loop={start,end};seekSingingLine(firstId,true);renderSinging();play(true);return true;
 }
 function singingPassageDialog(){
- const list=sortedSingingLyrics();if(!list.length)return;const first=singingRange?.firstId||currentLyric()?.id||list.find(l=>l.start>current)?.id||list[0].id;
+ const list=sortedSingingLyrics();if(!list.length)return;const active=list.find(l=>l.start<=current&&l.end>current);const first=singingRange?.firstId||active?.id||list.find(l=>l.start>current)?.id||list[0].id;
  const options=id=>list.map((l,i)=>`<option value="${esc(l.id)}" ${l.id===id?'selected':''}>${i+1}. ${fmt(l.start)} · ${esc(l.text.slice(0,90))}</option>`).join('');
  modal(tr('循环练习'),ui`<label class="field"><span>开始句</span><select id="singingFrom">${options(first)}</select></label><label class="field"><span>结束句</span><select id="singingTo">${options(singingRange?.lastId||first)}</select></label><label class="field"><span>提前播放</span><select id="singingLead">${[0,2,4].map(v=>`<option value="${v}" ${v===singingLead?'selected':''}>${v} ${tr('秒')}</option>`).join('')}</select></label><button id="startSingingLoop" class="gold">开始循环</button>`);
  $('#startSingingLoop').onclick=()=>{singingLead=+$('#singingLead').value;saveSingingPrefs();if(startSingingLoop($('#singingFrom').value,$('#singingTo').value))closeModal();};
@@ -231,7 +291,7 @@ function singingSettingsDialog(){
  $('#singingSize').focus();
 }
 function singingLineMenu(id){
- const line=lyricById(id);if(!line)return;
+ const line=singingLyricById(id);if(!line)return;
  const key=esc(id),hasNote=singingNotes.has(id);
  modal(tr('本句操作'),ui`<p class="practice-line-excerpt">${esc(line.text)}</p>
   <div class="row wrap">

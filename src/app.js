@@ -127,8 +127,12 @@ function renderAll(){
  $('#songEyebrow').textContent=ui`曲目 ${String(show().songs.indexOf(song())+1).padStart(2,'0')}`;
  $('#songSubtitle').textContent=ui`${song().cues.length} 个步骤`;
  renderSongResume();
- $('#workspace').classList.toggle('rehearsing',rehearsal);$('#reloadButton').disabled=!rootDir;
- $('#reloadButton').title=rootDir?tr('读取 ')+rootDir.name+tr(' 的最新文件'):tr('先通过导入走台连接演出文件夹');
+ $('#workspace').classList.toggle('rehearsing',rehearsal);
+ const reloadBtn=$('#reloadButton');
+ if(reloadBtn){
+  reloadBtn.disabled=!rootDir;
+  reloadBtn.title=rootDir?tr('读取 ')+rootDir.name+tr(' 的最新文件'):tr('先通过导入走台连接演出文件夹');
+ }
  $$('[data-action=undo]').forEach(b=>b.disabled=!history.length);$$('[data-action=redo]').forEach(b=>b.disabled=!future.length);
  $('#castSummary').textContent=ui`${song().castIds.length} 位角色 · ${song().propIds.length} 件道具`;
  $('#selectedSummary').textContent=selected.length?ui`已选 ${selected.length} 个对象`:tr('自由单位 · 俯视图');
@@ -866,6 +870,7 @@ case 'team-sync':if(typeof StagebookTeam!=='undefined')await StagebookTeam.teamS
  case 'playback-settings':playbackDialog();break;
  case 'toggle-step-pauses':setStepPauses(!stepPausesEnabled());break;
  case 'audio':$('#audioInput').click();break;
+ case 'toggle-score-track':if(typeof StagebookMixer!=='undefined')await StagebookMixer.toggleScoreTrack();break;
  case 'lyrics':if(singing||canEdit())lyricsDialog();break;
  case 'add-cue':createNextStep();break;
  case 'add-actor':addEntity(false);break;
@@ -873,7 +878,7 @@ case 'team-sync':if(typeof StagebookTeam!=='undefined')await StagebookTeam.teamS
  case 'add-song':nameDialog(tr('添加曲目'),tr('曲目名称'),async name=>{const n=C.newSong(name);mutate(()=>s.songs.push(n),false);await switchSong(n.id);},'填歌曲或场次名，例如「开场合唱」。');break;
  case 'duplicate-song':{const n=C.clone(q);n.id=C.id('song');n.title+=tr(' · 副本');const assets=new Map(),prefix=`shows/${s.id}/songs/${q.id}/`;for(const ref of songMediaReferences(s,q)){const existingHandle=!pendingAssets.has(ref.key)?resources.get(ref.key):null;if(existingHandle?.desktopDirId&&existingHandle?.desktopRelPath){assets.set(`shows/${s.id}/songs/${n.id}/`+ref.key.slice(prefix.length),existingHandle);}else{const file=await resourceFile(ref.key);if(file)assets.set(`shows/${s.id}/songs/${n.id}/`+ref.key.slice(prefix.length),file);}}mutate(()=>{for(const [key,file]of assets)pendingAssets.set(key,file);s.songs.splice(s.songs.indexOf(q)+1,0,n);},false);await switchSong(n.id);break;}
  case 'delete-song':if(s.songs.length===1){toast(tr('每场演出至少保留一个曲目。'));break;}if(await confirmAction(tr('删除此曲目及其走台？可通过撤销恢复。'))){mutate(()=>s.songs=s.songs.filter(x=>x.id!==q.id),false);await switchSong(s.songs[0].id);}break;
- case 'delete-show':if(lib.shows.length===1){toast(tr('演出库至少保留一场演出。'));break;}if(await confirmAction(tr('删除这场演出？可通过撤销恢复。'))){mutate(()=>lib.shows=lib.shows.filter(x=>x.id!==s.id),false);await switchShow(lib.shows[0].id);}break;
+ case 'delete-show':await deleteLibraryShow(s.id);break;
  case 'delete-entity':await deleteProductionEntity(s,t);break;
  case 'delete-cue':deleteCurrentStep();break;
  case 'duplicate-cue':duplicateCurrentStep();break;
@@ -897,7 +902,29 @@ case 'team-sync':if(typeof StagebookTeam!=='undefined')await StagebookTeam.teamS
  case 'remove-audio':if(q.audio){mutate(()=>q.audio=null,false);await loadAudio();renderAll();}break;
  }
 }
-function libraryDialog(){modal(tr('演出库'),ui`<div class="row"><span class="muted">每场演出独立保存舞台、角色、道具与曲目。</span><span class="spacer"></span><button id="newShow" class="gold">＋ 新建演出</button></div><div class="librarygrid" style="margin-top:18px">`+lib.shows.map((s,i)=>ui`<div class="librarycard ${s.id===showId?'active':''}" data-library-show="${esc(s.id)}"><div class="eyebrow">PRODUCTION ${String(i+1).padStart(2,'0')}</div><h3>${esc(s.title)}</h3><p class="muted">${s.songs.length} 首曲目 · ${s.actors.length} 位角色</p><span class="tag">LOCAL / OFFLINE</span></div>`).join('')+'</div>');$('#newShow').onclick=()=>nameDialog(tr('新建演出'),tr('演出名称'),async title=>{const s=C.newShow(title);mutate(()=>lib.shows.push(s),false);await switchShow(s.id);},'填剧目或演出的名称，例如「音乐剧社冬季公演」。');$$('[data-library-show]').forEach(el=>el.onclick=()=>{closeModal();switchShow(el.dataset.libraryShow);});}
+async function deleteLibraryShow(id,{reopenLibrary=false}={}){
+ const target=lib.shows.find(x=>x.id===id);if(!target)return false;
+ const lastOne=lib.shows.length===1;
+ if(!await confirmAction(lastOne?ui`删除「${target.title}」后会新建一场空白演出。继续？`:ui`删除「${target.title}」？此操作会从演出库移除该场演出。`))return false;
+ const wasCurrent=showId===id;
+ mutate(()=>{
+  lib.shows=lib.shows.filter(x=>x.id!==id);
+  if(!lib.shows.length)lib.shows.push(C.newShow(tr('未命名演出')));
+ },false,true);
+ if(wasCurrent||lastOne)await switchShow(lib.shows[0].id);
+ else renderAll();
+ if(typeof StagebookStorage!=='undefined'&&StagebookStorage.isConnectedToManagedStorage?.()){
+  try{await StagebookStorage.saveToManagedStorage();}catch(e){toast(e.message||tr('已从工作区删除，但写入储存失败。'));}
+ }
+ if(reopenLibrary)libraryDialog();
+ return true;
+}
+function libraryDialog(){
+ modal(tr('演出库'),ui`<div class="row"><span class="muted">每场演出独立保存舞台、角色、道具与曲目。</span><span class="spacer"></span><button id="newShow" class="gold">＋ 新建演出</button></div><div class="librarygrid" style="margin-top:18px">`+lib.shows.map((s,i)=>ui`<div class="librarycard ${s.id===showId?'active':''}" data-library-show="${esc(s.id)}"><div class="librarycard-head"><div class="eyebrow">PRODUCTION ${String(i+1).padStart(2,'0')}</div><button type="button" class="tiny danger library-delete" data-library-delete="${esc(s.id)}" title="删除演出" data-i18n-title="删除演出">${tr('删除')}</button></div><h3>${esc(s.title)}</h3><p class="muted">${s.songs.length} 首曲目 · ${s.actors.length} 位角色</p><span class="tag">LOCAL / OFFLINE</span></div>`).join('')+'</div>');
+ $('#newShow').onclick=()=>nameDialog(tr('新建演出'),tr('演出名称'),async title=>{const s=C.newShow(title);mutate(()=>lib.shows.push(s),false);await switchShow(s.id);if(typeof StagebookStorage!=='undefined'&&StagebookStorage.isConnectedToManagedStorage?.()){try{await StagebookStorage.saveToManagedStorage();}catch(e){toast(e.message);}}},'填剧目或演出的名称，例如「音乐剧社冬季公演」。');
+ $$('[data-library-show]').forEach(el=>el.onclick=e=>{if(e.target.closest('[data-library-delete]'))return;closeModal();switchShow(el.dataset.libraryShow);});
+ $$('[data-library-delete]').forEach(btn=>btn.onclick=async e=>{e.preventDefault();e.stopPropagation();await deleteLibraryShow(btn.dataset.libraryDelete,{reopenLibrary:true});});
+}
 function actorRecords(id){const name=displayName(entity(id)),rows=records().filter(r=>r.showId===showId&&(!r.songId||r.songId===songId)&&(!r.entityIds.length||r.entityIds.includes(id)));const moves=C.events(song()).flatMap(e=>e.cue.moves.filter(m=>m.entityId===id).map(m=>({showId,songId,type:'move',id:m.id,label:e.cue.title+' · '+fmt(C.moveEvent(e,m).start)+' → '+fmt(C.moveEvent(e,m).end),notes:m.notes||e.cue.notes||tr('按舞台路线移动'),time:C.moveEvent(e,m).start,entityIds:[id]})));modal(name+tr(' · 本曲目完整记录'),[...moves,...rows.filter(r=>r.type!=='move')].map(recordHTML).join('')||tr('<div class="empty">还没有为此角色添加走台或备注。</div>'));}
 function searchDialog(){modal(tr('检索整个演出库'),ui`<input id="searchInput" class="full" placeholder="角色、歌词、动作、道具或任意备注关键词"><div id="searchResults"></div>`);const input=$('#searchInput');input.oninput=()=>{const term=input.value.trim().toLowerCase();$('#searchResults').innerHTML=term?records().filter(r=>(r.label+' '+r.notes).toLowerCase().includes(term)).map(recordHTML).join('')||tr('<div class="empty">没有匹配的记录。</div>'):tr('<div class="empty">搜索所有演出里的备注，点击结果跳回对应对象。</div>');};input.oninput();input.focus();}
 function issueContext(issue){

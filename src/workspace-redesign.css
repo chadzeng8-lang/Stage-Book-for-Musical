@@ -335,6 +335,9 @@ body:has(#workspace.rehearsing) .workspacebar>button:is([data-action="undo"],[da
 .transport #audioButton{border:1px solid var(--hairline);min-height:28px;padding:3px 9px}
 .transport.audio-ready #audioButton{border-color:transparent;color:var(--muted);background:transparent;font-size:11px;padding:3px 7px}
 .transport.audio-ready #audioButton:hover{color:var(--text);border-color:var(--hairline)}
+.transport .score-track-toggle{min-height:28px;padding:3px 10px;border:1px solid var(--accent-border,var(--gold));color:var(--gold);background:var(--accent-soft,#d9b77714);font-weight:600}
+.transport .score-track-toggle.is-original{border-color:color-mix(in srgb,var(--gold) 55%,#fff);background:color-mix(in srgb,var(--gold) 22%,transparent)}
+.transport .score-track-toggle:disabled{opacity:.45;cursor:default}
 .transport>[data-action="lyrics"]{display:none}
 .timeline-toolbar{position:relative;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;padding-inline:8px;border-color:var(--hairline);background:var(--surface)}
 .bottomtabs,.timeline-zoom-bar{
@@ -529,6 +532,10 @@ dialog{border-radius:13px;box-shadow:0 24px 72px #000b}
 .librarycard{border-radius:10px;border-color:var(--hairline);background:var(--desk);transition:border-color var(--motion-fast),background-color var(--motion-fast)}
 .librarycard:hover{border-color:var(--accent-border);background:var(--raised)}
 .librarycard.active{border-color:var(--gold);background:var(--accent-soft)}
+.librarycard-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+.librarycard-head .eyebrow{margin:0}
+.librarycard .library-delete{flex:none;border:1px solid color-mix(in srgb,var(--danger) 45%,transparent);color:var(--danger);background:#00000022;padding:4px 8px;font-size:11px}
+.librarycard .library-delete:hover{background:color-mix(in srgb,var(--danger) 18%,transparent)}
 .mode-guide-list{gap:0}
 .mode-guide-list button{border-radius:0;border:0;border-bottom:1px solid var(--hairline);background:none;padding:12px 8px}
 .mode-guide-list button strong{font-size:14px;font-weight:600}

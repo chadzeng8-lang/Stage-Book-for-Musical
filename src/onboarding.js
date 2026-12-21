@@ -25,7 +25,6 @@ const featureCommands=[
  {id:'tutorial',title:'新手教程',words:'帮助 入门 指南 学习',action:'tutorial-start',target:'#modeGuideButton'},
  {id:'transport-loop',title:'局部循环',words:'A B 精确循环 循环片段 标记区间',path:'时间轴',mode:'edit',panel:'timeline',target:'#transportLoopMarks',fallback:'#loopButton'},
  {id:'preferences',title:'操作偏好',words:'设置 个性化 快捷键 焦点 恢复 循环',target:'.app-menu [data-action="operation-preferences"]',menu:'.app-menu',action:'operation-preferences'},
- {id:'updates',title:'检查更新',words:'新版本 升级 下载 更新 版本',target:'#checkUpdatesButton',menu:'.app-menu',action:'check-updates'},
  {id:'faq',title:'常见问题（图文）',words:'FAQ 问答 帮助 教程 图文 常见问题 怎么用 道具',target:'#faqMenuButton',menu:'.app-menu',fallback:'#modeGuideButton',action:'faq'},
  {id:'props',title:'大道具与随身道具',words:'道具 桌子 椅子 平台 信件 酒杯 递交 锁定 旋转 缩放',path:'编排',mode:'edit',target:'#leftTabs [data-action="left-props"]',action:'left-props'},
  {id:'show-mode',title:'全场连续联排',words:'联排 全场 演出 连播 转场 体检 控台 提词 Calling',target:'#showMode',action:'mode-show'},

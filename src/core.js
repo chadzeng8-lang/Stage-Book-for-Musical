@@ -484,6 +484,17 @@
     return {activeItem,nextItem,remaining:nextItem?Math.max(0,nextItem.at-time):null,isPreview:false,hasStructured:Boolean(activeItem.desk),isBlackout,desk:to,foh,wash,spot,color,colorName:to.colorName,zoneWeights,spotPos};
   }
   const STEM_KINDS=Object.freeze(['lead','harmony','instrumental']);
+  function isStemKind(kind){return STEM_KINDS.includes(kind)||/^demo-[a-z0-9-]{1,64}$/.test(kind)||/^role-[a-f0-9]{12}$/.test(kind);}
+  function stemKinds(song){
+    const attached=Object.keys(song?.stems||{}).filter(k=>isStemKind(k)&&song.stems[k]?.file);
+    const roles=attached.filter(k=>k.startsWith('role-'));
+    const ordered=[];
+    if(attached.includes('instrumental'))ordered.push('instrumental');
+    if(!roles.length&&attached.includes('lead'))ordered.push('lead');
+    for(const k of roles)ordered.push(k);
+    for(const k of attached)if(!ordered.includes(k)&&k!=='harmony'&&!(roles.length&&k==='lead'))ordered.push(k);
+    return ordered;
+  }
   function defaultStemMix(){
     return {
       source:'auto',master:false,volume:1,
@@ -500,7 +511,7 @@
     if(['auto','original','stems'].includes(raw.source))base.source=raw.source;
     base.master=Boolean(raw.master);
     if(finite(Number(raw.volume)))base.volume=Math.max(0,Math.min(1,Number(raw.volume)));
-    for(const k of STEM_KINDS){
+    for(const k of new Set([...STEM_KINDS,...Object.keys(raw.tracks||{}).filter(isStemKind)])){
       const trk=raw.tracks?.[k];
       if(!trk||typeof trk!=='object')continue;
       base.tracks[k]={
@@ -514,10 +525,13 @@
   function effectiveStemGains(mix,availableKinds=STEM_KINDS){
     const m=normalizeStemMix(mix);
     const avail=new Set(availableKinds||[]);
-    const anySolo=STEM_KINDS.some(k=>avail.has(k)&&m.tracks[k].solo);
+    const kinds=[...new Set([...STEM_KINDS,...avail])].filter(isStemKind);
+    for(const k of kinds)m.tracks[k]||={level:1,muted:false,solo:false};
+    const anySolo=kinds.some(k=>avail.has(k)&&m.tracks[k].solo);
     const out={lead:0,harmony:0,instrumental:0,headroomGain:1};
     let activeCount=0;
-    for(const k of STEM_KINDS){
+    for(const k of kinds){
+      out[k]=0;
       if(!avail.has(k))continue;
       const t=m.tracks[k];
       // Mute always overrides Solo
@@ -735,7 +749,7 @@
       if(before&&point(m.points?.[0])&&distance(before,m.points[0])>.15)add(tr('路线起点与此前位置不一致，播放时会跳动'),'move',m.id,'warning');
       previous.push(e);spans[m.entityId]=previous;
     }
-    for(const l of song.lyrics||[])if(!finite(l.start)||!finite(l.end)||l.start<0||l.end<l.start)add(tr('歌词开始／结束时间无效'),'lyric',l.id);
+    for(const l of [...(song.lyrics||[]),...(song.singLyrics||[])])if(!finite(l.start)||!finite(l.end)||l.start<0||l.end<l.start)add(tr('歌词开始／结束时间无效'),'lyric',l.id);
     for(const n of song.annotations||[]){if((n.start!=null&&(!finite(n.start)||n.start<0))||(n.end!=null&&(!finite(n.end)||n.end<0))||(n.start!=null&&n.end!=null&&n.end<n.start))add(tr('记录的时间范围无效'),'annotation',n.id);for(const id of n.entityIds||[])if(!ids.has(id))add(tr('记录引用了不存在的对象：')+id,'annotation',n.id);}
     const actorIdSet=new Set(actors.map(a=>a.id)),propIdSet=new Set(props.map(p=>p.id));
     for(const ev of song.propEvents||[]){
@@ -842,11 +856,21 @@
     }
   }
   function checkStems(song){
+    if(song.vocalDemos!==undefined){
+      if(!Array.isArray(song.vocalDemos)||song.vocalDemos.length>200)throw Error(tr('示范音频数据格式无效。'));
+      for(const demo of song.vocalDemos){
+        if(!demo||typeof demo.name!=='string'||!safePath(demo.file))throw Error(tr('示范音频必须是曲目文件夹内的相对路径。'));
+      }
+    }
+    if(song.vocalScores!==undefined){
+      if(!Array.isArray(song.vocalScores)||song.vocalScores.some(ref=>!ref||typeof ref.name!=='string'||typeof ref.url!=='string'||!/^https:\/\/drive\.google\.com\//.test(ref.url)))throw Error(tr('参考歌谱链接无效。'));
+    }
+    if(song.vocalSourceNote!==undefined&&typeof song.vocalSourceNote!=='string')throw Error(tr('人声素材说明格式无效。'));
     if(song.stems!==undefined){
       if(!song.stems||typeof song.stems!=='object'||Array.isArray(song.stems))throw Error(tr('分轨音频数据格式无效。'));
       for(const [k,v] of Object.entries(song.stems)){
-        if(!STEM_KINDS.includes(k))throw Error(tr('分轨类型仅支持主唱、和声或伴奏。'));
-        if(v!=null&&(!v||typeof v!=='object'||!safePath(v.file)||(v.originalName!==undefined&&typeof v.originalName!=='string')))
+        if(!isStemKind(k))throw Error(tr('分轨类型无效。'));
+        if(v!=null&&(!v||typeof v!=='object'||!safePath(v.file)||(v.originalName!==undefined&&typeof v.originalName!=='string')||(v.label!==undefined&&typeof v.label!=='string')))
           throw Error(tr('分轨音频文件路径无效。'));
       }
     }
@@ -857,7 +881,7 @@
       if(m.tracks!==undefined){
         if(!m.tracks||typeof m.tracks!=='object'||Array.isArray(m.tracks))throw Error(tr('分轨混音参数格式无效。'));
         for(const [k,t] of Object.entries(m.tracks)){
-          if(!STEM_KINDS.includes(k)||!t||typeof t!=='object'||(t.level!==undefined&&(!finite(t.level)||t.level<0||t.level>1))||(t.muted!==undefined&&typeof t.muted!=='boolean')||(t.solo!==undefined&&typeof t.solo!=='boolean'))
+          if(!isStemKind(k)||!t||typeof t!=='object'||(t.level!==undefined&&(!finite(t.level)||t.level<0||t.level>1))||(t.muted!==undefined&&typeof t.muted!=='boolean')||(t.solo!==undefined&&typeof t.solo!=='boolean'))
             throw Error(tr('分轨混音参数格式无效。'));
         }
       }
@@ -926,12 +950,15 @@
         if(!song.id||!/^[A-Za-z0-9_-]+$/.test(song.id)||songIds.has(song.id))throw Error(tr('曲目 ID 无效或重复。'));songIds.add(song.id);
         if(!['timed','steps'].includes(song.mode))throw Error(song.id+tr('：mode 必须为 timed 或 steps。'));
         for(const key of ['castIds','propIds','cues','lyrics','annotations'])song[key] ||= [];
+        if(song.singLines!==undefined&&!Array.isArray(song.singLines))throw Error(song.id+'：singLines'+tr(' 必须为数组。'));
+        if(song.singLyrics!==undefined&&!Array.isArray(song.singLyrics))throw Error(song.id+'：singLyrics'+tr(' 必须为数组。'));
         if(!song.initial||typeof song.initial!=='object')song.initial={};
         for(const key of ['castIds','propIds','cues','lyrics','annotations'])if(!Array.isArray(song[key]))throw Error(song.id+'：'+key+tr(' 必须为数组。'));
         for(const key of ['castIds','propIds'])if(!song[key].every(id=>typeof id==='string'))throw Error(tr('参演名单只能包含字符串 ID。'));
-        for(const o of [...song.cues,...song.lyrics,...song.annotations])if(!o||typeof o.id!=='string')throw Error(tr('走台步骤、歌词和记录需要字符串 ID。'));
+        for(const o of [...song.cues,...song.lyrics,...(song.singLyrics||[]),...song.annotations])if(!o||typeof o.id!=='string')throw Error(tr('走台步骤、歌词和记录需要字符串 ID。'));
         for(const c of song.cues){if(!Array.isArray(c.moves))throw Error(tr('每一步都需要 moves 数组。'));for(const m of c.moves)if(!m||typeof m.id!=='string'||!Array.isArray(m.points)||!m.points.every(point)||!validControls(m.points))throw Error(tr('路线需要 ID 及有效坐标 points 数组。'));else {for(const key of ['startOffset','duration'])if(m[key]!==undefined&&(!finite(m[key])||m[key]<0))throw Error(tr('演员移动时间需要非负秒数。'));if(m.facing!==undefined&&m.facing!==null&&!finite(m.facing))throw Error(tr('角色朝向角度必须是有效数字。'));}}
-        for(const l of song.lyrics)if(l.speakerIds!==undefined&&(!Array.isArray(l.speakerIds)||!l.speakerIds.every(id=>typeof id==='string')))throw Error(tr('歌词角色需要字符串 ID 数组。'));
+        for(const l of [...song.lyrics,...(song.singLyrics||[])])if(l.speakerIds!==undefined&&(!Array.isArray(l.speakerIds)||!l.speakerIds.every(id=>typeof id==='string')))throw Error(tr('歌词角色需要字符串 ID 数组。'));
+        if(song.singLines&&!song.singLines.every(text=>typeof text==='string'))throw Error(song.id+'：singLines'+tr(' 只能包含歌词文本。'));
         checkCueAttachments(song.cues);checkLightingReminders(song);checkChoreo(song);checkProps(song);checkActorStates(song);checkStems(song);
         if(song.vocalPractice!==undefined)checkVocalPractice(song.vocalPractice);
         if(song.rehearsalVideo!==undefined)checkRehearsalVideo(song.rehearsalVideo);
@@ -995,6 +1022,6 @@
     if(!ref)return {start:annotation.start,end:annotation.end,missing:false};
     const source=noteSource(show,ref);return {start:source.start,end:source.end,missing:source.missing};
   }
-  const api={rehearsalVideoMimes,ACTOR_POSES,LIGHTING_ZONES,LIGHTING_ACTIONS,LIGHTING_TARGETS,LIGHTING_COLORS,DEFAULT_LIGHTING_SCENES,STEM_KINDS,clone,id,finite,point,segment,bendSegment,insertRoutePoint,removeRoutePoint,insertSharpCorner,convertToPolyline,flatten,along,path,inside,crosses,allowed,events,moveEvent,moveEvents,cuePlaybackEnd,position,basePosition,visualPosition,activePartnerLinks,heldPartners,facingState,facing,activeEffects,approachBeats,actorBeats,normalizeAngle,propKind,propAngle,propEventsFor,propState,actorPropsAt,actorPropEvents,propsOnSetProp,actorStatesFor,poseAt,stageBounds,stageMetersPerUnit,moveLength,moveSpeed,normalizeLightingDesk,inferLightingDeskFromText,lightingScenes,stageZoneCenter,lightingTimeline,lightingStateAt,defaultStemMix,normalizeStemMix,effectiveStemGains,beforeCue,cuePosition,setDestinations,setInitialPositions,removeActions,total,issues,checkStructure,validVocalNote,safePath,newSong,newShow,dataFingerprint,showFingerprint,handoffState,checkRehearsalMetadata,noteSource,annotationRange};
+  const api={rehearsalVideoMimes,ACTOR_POSES,LIGHTING_ZONES,LIGHTING_ACTIONS,LIGHTING_TARGETS,LIGHTING_COLORS,DEFAULT_LIGHTING_SCENES,STEM_KINDS,isStemKind,stemKinds,clone,id,finite,point,segment,bendSegment,insertRoutePoint,removeRoutePoint,insertSharpCorner,convertToPolyline,flatten,along,path,inside,crosses,allowed,events,moveEvent,moveEvents,cuePlaybackEnd,position,basePosition,visualPosition,activePartnerLinks,heldPartners,facingState,facing,activeEffects,approachBeats,actorBeats,normalizeAngle,propKind,propAngle,propEventsFor,propState,actorPropsAt,actorPropEvents,propsOnSetProp,actorStatesFor,poseAt,stageBounds,stageMetersPerUnit,moveLength,moveSpeed,normalizeLightingDesk,inferLightingDeskFromText,lightingScenes,stageZoneCenter,lightingTimeline,lightingStateAt,defaultStemMix,normalizeStemMix,effectiveStemGains,beforeCue,cuePosition,setDestinations,setInitialPositions,removeActions,total,issues,checkStructure,validVocalNote,safePath,newSong,newShow,dataFingerprint,showFingerprint,handoffState,checkRehearsalMetadata,noteSource,annotationRange};
   root.StageCore=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
