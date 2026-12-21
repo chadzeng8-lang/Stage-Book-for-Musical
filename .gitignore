@@ -1,17 +1,13 @@
-# Generated app and release packages
+# Generated app
 /dist/
-/release-build/
-/desktop/macos/build/
-/desktop/electron/out/
-/desktop/electron/dist/
-/desktop/electron/app-web/
-/mobile/www/
-/mobile/ios/
-/mobile/android/
-/mobile/node_modules/
 *.zip
-*.dmg
-*.app/
+
+# Runtime show library (user data)
+/db/**
+!/db/.gitkeep
+
+# Local analysis scratch, models, and downloaded scores
+/tmp/
 
 # Local production files and personal media
 /private-productions/
@@ -21,7 +17,6 @@
 /backups/
 /CURRENT-PRODUCTION.json
 *.mp3
-!tests/fixtures/silence.mp3
 *.m4a
 *.aac
 *.mp4

@@ -1072,11 +1072,7 @@
         }
       }
 
-      if (StagebookStorage.isDesktopManaged && StagebookStorage.isDesktopManaged()) {
-        await StagebookStorage.saveToManagedStorage();
-      } else {
-        await StagebookStorage.saveToBrowserStorage({ silent: true });
-      }
+      await StagebookStorage.saveToManagedStorage();
       toast(failed
         ? tr('走台已离线保存到本机，部分媒体文件下载未完成。')
         : tr('已离线保存到本机应用储存，离开排练厅后也能继续练习。'));

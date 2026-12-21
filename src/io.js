@@ -5,10 +5,10 @@ const json=value=>JSON.stringify(value,null,2)+'\n';
 function assetMimeType(path){const ext=path.split('.').at(-1).toLowerCase();return {mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4',ogg:'audio/ogg',flac:'audio/flac',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime'}[ext]||'';}
 function songMediaReferences(s,q){
  const refs=[];if(q.audio)refs.push({key:`shows/${s.id}/songs/${q.id}/${q.audio.file}`,label:q.title,kind:'audio'});
+ for(const demo of q.vocalDemos||[])refs.push({key:`shows/${s.id}/songs/${q.id}/${demo.file}`,label:q.title+' / '+demo.name,kind:'audio'});
  if(q.stems&&typeof q.stems==='object'){
-  for(const k of C.STEM_KINDS){
-   const st=q.stems[k];
-   if(st?.file)refs.push({key:`shows/${s.id}/songs/${q.id}/${st.file}`,label:q.title+' / '+(st.originalName||k),kind:'stem',stemKind:k});
+  for(const [k,st] of Object.entries(q.stems)){
+   if(st?.file)refs.push({key:`shows/${s.id}/songs/${q.id}/${st.file}`,label:q.title+' / '+(st.label||st.originalName||k),kind:'stem',stemKind:k});
   }
  }
  if(q.rehearsalVideo)refs.push({key:`shows/${s.id}/songs/${q.id}/${q.rehearsalVideo.file}`,label:q.title+' / '+q.rehearsalVideo.name,kind:'rehearsal-video',mimeType:q.rehearsalVideo.mimeType});
@@ -164,7 +164,21 @@ async function writeDisk(dir,path,value){if(!C.safePath(path))throw Error(tr('�
 // Choose a file destination only when no writable folder is connected.
 async function saveWork(){
  if(rootDir){await saveFolder();return;}
- if(typeof StagebookStorage!=='undefined'&&StagebookStorage.isBrowserStorageActive()){await StagebookStorage.saveToManagedStorage();return;}
+ // Prefer server db/ or already-connected app storage — do not leave edits only in browser crash-draft.
+ if(typeof StagebookStorage!=='undefined'){
+  const connected=StagebookStorage.isConnectedToManagedStorage?.()||StagebookStorage.isServerStorageActive?.()||StagebookStorage.isBrowserStorageActive?.();
+  if(connected){
+   try{await StagebookStorage.saveToManagedStorage();}catch(e){toast(e.message);}
+   return;
+  }
+  // First save after boot: probe /api/health so localhost server.py writes db/
+  if(StagebookStorage.saveToServerStorage){
+   try{
+    await StagebookStorage.saveToServerStorage();
+    return;
+   }catch{/* no server — fall through */}
+  }
+ }
  modal(tr('保存走台'),ui`<p>保存到应用内置储存库，或下载整个演出库 ZIP。只发当前演出，请用「发给演员」。</p><div class="stack"><button id="saveAppStorage" class="gold">保存到应用储存</button><button id="downloadWork">下载演出包</button><button id="connectSaveFolder" ${!window.showDirectoryPicker?'disabled':''}>保存到文件夹…</button></div><p class="footer-note">应用储存会在下次打开时自动恢复；正式归档和发给团队，可随时导出 ZIP 演出包。</p>`);
  $('#saveAppStorage').onclick=async()=>{closeModal();try{await StagebookStorage.saveToManagedStorage();}catch(e){toast(e.message);}};
  $('#downloadWork').onclick=()=>exportPackage(lib.shows);
@@ -474,7 +488,7 @@ $('#zipInput').onchange=async e=>{try{if(e.target.files[0])await importMap(await
 function restorePackageFocus(data){const s=data.shows.find(s=>s.id===data.workspace?.showId),q=s?.songs.find(q=>q.id===data.workspace?.songId);if(s&&q){showId=s.id;songId=q.id;selected=[];prepareHumanScene();}}
 function interfaceReadme(){return PAYLOAD.readmes?.[StageI18n.language]||PAYLOAD.readme;}
 function interfaceAIGuide(){return PAYLOAD.guides?.[StageI18n.language]||PAYLOAD.guide;}
-function helpDialog(){modal(tr('使用说明与 AI 编辑指南'),ui`<div class="row wrap"><button id="helpReadme" class="selected">使用说明</button><button id="helpAI">大模型指南</button><button id="downloadGuide">下载指南与格式</button></div><pre id="helpText">${esc(interfaceReadme())}</pre><p class="footer-note">应用不内置联网 AI。把演出文件交给外部 AI 修改；先保存你的界面编辑，AI 完成后点“重新加载”。</p>`);$('#helpReadme').onclick=()=>$('#helpText').textContent=interfaceReadme();$('#helpAI').onclick=()=>$('#helpText').textContent=interfaceAIGuide();$('#downloadGuide').onclick=async()=>{download(await makeZip(new Map([['AI-GUIDE.md',PAYLOAD.guide],['schema.json',json(PAYLOAD.schema)],['validate.py',PAYLOAD.validator]])),'Stagebook-AI-Guide.zip');};}
+function helpDialog(){modal(tr('使用说明'),ui`<pre id="helpText">${esc(interfaceReadme())}</pre>`);}
 let draftDB;
 const draftSavedAssetRefs=new Map();
 async function db(){if(draftDB)return draftDB;draftDB=await new Promise((resolve,reject)=>{const r=indexedDB.open('stagebook-offline-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('state');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});return draftDB;}
@@ -489,13 +503,46 @@ async function clearStaleDraftAssets(){
   draftSavedAssetRefs.clear();
  }catch{}
 }
+function managedStorageReady(){
+ return Boolean(typeof StagebookStorage!=='undefined'&&(
+  StagebookStorage.isConnectedToManagedStorage?.()||
+  StagebookStorage.isServerStorageActive?.()||
+  StagebookStorage.isBrowserStorageActive?.()
+ ));
+}
+async function clearRecoveryDraft(){
+ try{
+  const database=await db();
+  await new Promise((resolve,reject)=>{
+   const tx=database.transaction('state','readwrite'),store=tx.objectStore('state');
+   store.put({dirty:false,showId,songId,when:Date.now()},'draft');
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+  });
+  await clearStaleDraftAssets();
+ }catch{}
+}
 async function saveDraft(){
  if(restoring)return;try{
   const database=await db();
-  const managedDesktopAuto=Boolean(typeof StagebookStorage!=='undefined'&&StagebookStorage.isDesktopManaged?.()&&StagebookStorage.isConnectedToManagedStorage?.()&&StagebookStorage.isAutoSaveEnabled?.());
+  const managedAuto=Boolean(typeof StagebookStorage!=='undefined'&&StagebookStorage.isConnectedToManagedStorage?.()&&StagebookStorage.isAutoSaveEnabled?.());
+  // After a successful managed/server save, drop the browser crash-draft.
+  // While dirty, still keep a draft so refresh can sync into db/ on next boot.
+  if(!dirty&&managedStorageReady()&&(StagebookStorage.isServerStorageActive?.()||managedAuto)){
+   await clearRecoveryDraft();
+   return;
+  }
+  if(dirty&&StagebookStorage?.isServerStorageActive?.()&&managedAuto){
+   // Autosave will write db/; keep a light dirty marker only (no huge asset copies).
+   await new Promise((resolve,reject)=>{
+    const tx=database.transaction('state','readwrite');
+    tx.objectStore('state').put({library:lib,showId,songId,dirty:true,when:Date.now(),sourceName:'db'},'draft');
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+   });
+   return;
+  }
   const draftPayload=dirty?{library:lib,showId,songId,dirty:true,when:Date.now(),sourceName:rootDir?.name||null}:{dirty:false,showId,songId,when:Date.now(),sourceName:rootDir?.name||null};
   const newAssets=[];
-  if(dirty&&!managedDesktopAuto){
+  if(dirty&&!managedAuto){
    for(const [key,file]of pendingAssets){
     if(!file||file.desktopDirId)continue;
     if((file.size||0)>24*1024*1024)continue;
@@ -511,7 +558,7 @@ async function saveDraft(){
   });
   for(const [key,file]of newAssets)draftSavedAssetRefs.set(key,file);
   if(!dirty)void clearStaleDraftAssets();
-  if(dirty){$('#saveState').textContent=tr('未保存 · 有恢复草稿');$('#saveState').title=tr('浏览器已暂存恢复草稿；点击保存，下载正式演出包。');}
+  if(dirty){$('#saveState').textContent=tr('未保存 · 有恢复草稿');$('#saveState').title=tr('浏览器已暂存恢复草稿；点击保存写入正式储存。');}
  }catch(e){if(!saveDraft.warned){toast(tr('浏览器未能保留恢复草稿，请及时手动保存或导出。'));saveDraft.warned=true;}}
 }
 function recoverySummary(library,sid,qid,label){
@@ -524,8 +571,38 @@ async function boot(){
  if(typeof StagebookUpdater!=='undefined')StagebookUpdater.initOnBoot();
  if(typeof StagebookStorage!=='undefined')await StagebookStorage.initManagedStorageOnBoot();
  if(typeof StagebookTeam!=='undefined')await StagebookTeam.initOnBoot();
- try{const saved=await dbRead('draft');if(saved?.dirty){restoring=true;modal(tr('发现未保存的恢复草稿'),ui`<div class="recovery-comparison">${recoverySummary(lib,showId,songId,tr('当前文件'))}${recoverySummary(saved.library,saved.showId,saved.songId,tr('未保存草稿'))}</div><p class="footer-note">草稿时间：${esc(new Date(saved.when).toLocaleString(StageI18n.language))}。恢复草稿不会覆盖磁盘文件。</p><div class="dialogactions"><button id="discardDraft">使用当前文件</button><button id="restoreDraft" class="gold">恢复草稿</button></div>`);$('#discardDraft').onclick=()=>{restoring=false;closeModal();saveDraft();};$('#restoreDraft').onclick=async()=>{try{lib=restoreVocalNotation(C.checkStructure(saved.library),lib);showId=saved.showId;songId=saved.songId;repairSelection();beginSongVisit();for(const ref of libraryMediaReferences(lib.shows)){const blob=await dbRead('audio:'+ref.key);if(blob)pendingAssets.set(ref.key,blob);}restoring=false;changed();closeModal();renderAll();await loadAudio();renderAll();toast(tr('草稿已恢复，请保存到新文件夹或导出演出包。'));}catch(e){toast(e.message);}};}}
- catch(e){/* Draft recovery is optional; all explicit file operations remain available. */}
+ try{
+  const saved=await dbRead('draft');
+  if(saved?.dirty){
+   if(typeof StagebookStorage!=='undefined'&&StagebookStorage.isServerStorageActive?.()){
+    // Server db/ is primary: silently take the newer browser draft, then write it to db/.
+    try{
+     lib=restoreVocalNotation(C.checkStructure(saved.library),lib);
+     showId=saved.showId;songId=saved.songId;repairSelection();beginSongVisit();
+     for(const ref of libraryMediaReferences(lib.shows)){const blob=await dbRead('audio:'+ref.key);if(blob)pendingAssets.set(ref.key,blob);}
+     dirty=true;renderAll();
+     await StagebookStorage.saveToManagedStorage();
+     await clearRecoveryDraft();
+     toast(tr('已把未同步的编辑写入 db 目录。'));
+    }catch(e){
+     await clearRecoveryDraft();
+     console.warn('Draft sync to db skipped:',e);
+    }
+   }else{
+    restoring=true;
+    modal(tr('发现未保存的恢复草稿'),ui`<div class="recovery-comparison">${recoverySummary(lib,showId,songId,tr('当前文件'))}${recoverySummary(saved.library,saved.showId,saved.songId,tr('未保存草稿'))}</div><p class="footer-note">草稿时间：${esc(new Date(saved.when).toLocaleString(StageI18n.language))}。这是浏览器临时备份，不是正式储存。</p><div class="dialogactions"><button id="discardDraft">使用当前文件</button><button id="restoreDraft" class="gold">恢复草稿</button></div>`);
+    $('#discardDraft').onclick=()=>{restoring=false;closeModal();saveDraft();};
+    $('#restoreDraft').onclick=async()=>{
+     try{
+      lib=restoreVocalNotation(C.checkStructure(saved.library),lib);showId=saved.showId;songId=saved.songId;repairSelection();beginSongVisit();
+      for(const ref of libraryMediaReferences(lib.shows)){const blob=await dbRead('audio:'+ref.key);if(blob)pendingAssets.set(ref.key,blob);}
+      restoring=false;changed();closeModal();renderAll();await loadAudio();renderAll();
+      toast(tr('草稿已恢复；请点保存写入正式储存。'));
+     }catch(e){toast(e.message);}
+    };
+   }
+  }
+ }catch(e){/* Draft recovery is optional; all explicit file operations remain available. */}
  await loadAudio();updateTransport();
 }
 window.addEventListener('beforeunload',e=>{if(dirty&&!globalThis.StagebookDesktop){e.preventDefault();e.returnValue='';}});

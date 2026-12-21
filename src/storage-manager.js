@@ -6,6 +6,7 @@
  const AUTO_SAVE_KEY='stagebook.autosave-enabled';
  const AUTO_BACKUP_COOLDOWN_MS=5*60*1000;
  let managedDB=null,managedRootHandle=null,managedInfo=null,browserStorageActive=false;
+ let serverStorageActive=false,serverStoragePath='db';
  let autoSaveTimer=null,lastAutoBackupAt=0,persistenceRequested=false;
  let opfsSupported=null,opfsVaultHandle=null;
  const browserShowSnapshots=new Map(); // showId -> JSON string (without song bodies)
@@ -41,6 +42,8 @@
    try{
     if(isDesktopManaged()){
      await saveFolder({silent:true,skipBackup,auto:true});
+    }else if(serverStorageActive){
+     await saveToServerStorage({silent:true,skipBackup,auto:true});
     }else if(browserStorageActive){
      await saveToBrowserStorage({silent:true,skipBackup,auto:true});
     }
@@ -57,7 +60,169 @@
   return Boolean(managedInfo&&active&&active.desktopDirId===managedInfo.dirId);
  }
  function isConnectedToManagedStorage(){
-  return isDesktopManaged()?isConnectedToDesktopStorage():browserStorageActive&&!rootDir;
+  if(isDesktopManaged())return isConnectedToDesktopStorage();
+  if(serverStorageActive)return true;
+  return browserStorageActive&&!rootDir;
+ }
+
+ async function detectServerStorage(){
+  try{
+   const res=await fetch('/api/health',{cache:'no-store'});
+   if(!res.ok)return false;
+   const data=await res.json();
+   if(!data?.ok||data.storage!=='db')return false;
+   serverStorageActive=true;
+   serverStoragePath=data.path||'db';
+   return true;
+  }catch{
+   serverStorageActive=false;
+   return false;
+  }
+ }
+
+ function serverAssetHandle(key){
+  return {
+   kind:'file',
+   name:key.split('/').at(-1)||'asset',
+   serverAssetKey:key,
+   async getFile(){
+    const res=await fetch('/api/asset?key='+encodeURIComponent(key),{cache:'no-store'});
+    if(!res.ok)return null;
+    const blob=await res.blob();
+    const type=blob.type||assetMimeType(key)||'application/octet-stream';
+    return new File([blob],this.name,{type});
+   }
+  };
+ }
+
+ async function putServerAsset(key,file){
+  const blob=file?.getFile?await file.getFile():file;
+  if(!blob)throw Error(tr('缺少媒体文件。'));
+  const res=await fetch('/api/asset?key='+encodeURIComponent(key),{
+   method:'PUT',
+   headers:{'Content-Type':blob.type||assetMimeType(key)||'application/octet-stream'},
+   body:blob
+  });
+  if(!res.ok){
+   let msg=tr('无法写入服务器储存。');
+   try{const err=await res.json();if(err?.error)msg=String(err.error);}catch{}
+   throw Error(msg);
+  }
+ }
+
+ async function saveToServerStorage(options={}){
+  if(!serverStorageActive&&!(await detectServerStorage()))throw Error(tr('服务器储存不可用。'));
+  const revision=editVersion,snapshotLib=C.clone(lib);
+  snapshotLib.workspace={showId,songId};
+  const refs=libraryMediaReferences(snapshotLib.shows),missing=[],savedAssets=new Map(pendingAssets);
+  for(const ref of refs){
+   if(!pendingAssets.has(ref.key)&&resources.has(ref.key))continue;
+   const file=await resourceFile(ref.key);
+   if(file)await putServerAsset(ref.key,file);
+   else missing.push(ref.label);
+  }
+  const qs=options.skipBackup?'?skipBackup=1':'';
+  const res=await fetch('/api/library'+qs,{
+   method:'PUT',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({version:1,workspace:snapshotLib.workspace,shows:snapshotLib.shows})
+  });
+  if(!res.ok){
+   let msg=tr('无法保存到服务器储存。');
+   try{const err=await res.json();if(err?.error)msg=String(err.error);}catch{}
+   throw Error(msg);
+  }
+  rootDir=null;appRootDir=null;browserStorageActive=false;serverStorageActive=true;
+  const nextResources=new Map();
+  for(const ref of refs)nextResources.set(ref.key,serverAssetHandle(ref.key));
+  resources=nextResources;
+  for(const [key,file]of savedAssets)if(pendingAssets.get(key)===file)pendingAssets.delete(key);
+  if(!missing.length&&revision===editVersion){
+   dirty=false;
+   $('#saveState').textContent=options.auto?tr('已自动保存'):tr('已保存到应用储存');
+   $('#saveState').classList.remove('dirty');
+   $$('[data-action=save]').forEach(b=>{b.textContent=tr('保存');b.title=tr('保存到应用储存');});
+   saveDraft();
+  }
+  updateStorageBadge();renderAll();
+  if(typeof StagebookTeam!=='undefined')void StagebookTeam.notifyLocalSaved?.();
+  if(!options.silent)toast(missing.length?tr('已保存到应用储存，但缺少媒体文件。'):tr('已保存到应用储存。'));
+  return true;
+ }
+
+ async function loadServerStorage(){
+  if(!serverStorageActive&&!(await detectServerStorage()))return false;
+  const res=await fetch('/api/library',{cache:'no-store'});
+  if(!res.ok)return false;
+  const reconstructed=await res.json();
+  if(!reconstructed?.shows?.length){
+   // Empty server library: keep demo payload in memory, mark server active so first save seeds db/
+   serverStorageActive=true;
+   rootDir=null;appRootDir=null;browserStorageActive=false;
+   updateStorageBadge();
+   return false;
+  }
+  const checked=C.checkStructure(C.clone(reconstructed));
+  lib=checked;restorePackageFocus(lib);
+  rootDir=null;appRootDir=null;browserStorageActive=false;serverStorageActive=true;
+  const nextResources=new Map();
+  for(const ref of libraryMediaReferences(lib.shows))nextResources.set(ref.key,serverAssetHandle(ref.key));
+  resources=nextResources;pendingAssets=new Map();diskSnapshots=new Map();
+  repairSelection();beginSongVisit();
+  dirty=false;
+  $('#saveState').textContent=tr('应用储存');
+  $('#saveState').classList.remove('dirty');
+  updateStorageBadge();
+  return true;
+ }
+
+ async function getServerStorageStats(){
+  const refs=libraryMediaReferences(lib.shows);
+  let jsonBytes=0,audioBytes=0,audioCount=0,mediaBytes=0,mediaCount=0;
+  const showsMap={};
+  for(const s of lib.shows||[]){
+   const b=encoder.encode(JSON.stringify(s)).byteLength;
+   jsonBytes+=b;
+   showsMap[s.id]={bytes:b,files:1+(s.songs?.length||0),mediaBytes:0};
+  }
+  let keys=[];
+  try{
+   const res=await fetch('/api/assets',{cache:'no-store'});
+   if(res.ok){const data=await res.json();keys=data.keys||[];}
+  }catch{}
+  const keySet=new Set(keys);
+  for(const ref of refs){
+   const mime=assetMimeType(ref.key)||'';
+   const size=0;
+   if(mime.startsWith('audio/')){audioCount++;audioBytes+=size;}
+   else{mediaCount++;mediaBytes+=size;}
+   const match=ref.key.match(/^shows\/([^/]+)\//);
+   if(match){
+    showsMap[match[1]]||={bytes:0,files:0,mediaBytes:0};
+    showsMap[match[1]].files++;
+   }
+   keySet.add(ref.key);
+  }
+  let backupCount=0,backupBytes=0;
+  try{
+   // backups are listed indirectly via filesystem; approximate from /api not required
+  }catch{}
+  return {
+   engine:'server-db',
+   persisted:true,
+   mode:'server',
+   path:serverStoragePath||tr('服务器 db 目录'),
+   isDefault:true,
+   saved:true,
+   totalBytes:jsonBytes+audioBytes+mediaBytes+backupBytes,
+   jsonBytes,audioBytes,audioCount,mediaBytes,mediaCount,
+   logicalMediaBytes:audioBytes+mediaBytes,uniqueMediaBytes:audioBytes+mediaBytes,savedByDedupBytes:0,
+   sidecarBytes:0,sidecarCount:0,
+   backupBytes,backupCount,otherBytes:0,
+   shows:showsMap,
+   allPaths:[...keySet],
+   quota:null
+  };
  }
  function formatBytes(n){
   const v=Math.max(0,Number(n)||0);
@@ -678,8 +843,16 @@
     return false;
    }
   }
-  // Browser mode: only auto-load Browser App Storage when opening the main app (not a cast-shared embedded HTML)
+  // Prefer server db/ when /api is available (localhost or deployed)
   if(!$('#embedded-library')){
+   try{
+    if(await detectServerStorage()){
+     const loaded=await loadServerStorage();
+     if(loaded){renderAll();return true;}
+     updateStorageBadge();
+     return false;
+    }
+   }catch(e){console.warn('Server storage boot skipped:',e);}
    try{
     const loaded=await loadBrowserStorage();
     if(loaded){renderAll();return true;}
@@ -700,6 +873,7 @@
    updateStorageBadge();
    return true;
   }
+  if(serverStorageActive||await detectServerStorage())return saveToServerStorage();
   return saveToBrowserStorage();
  }
 
@@ -724,8 +898,11 @@
   // Ensure we are connected to managed storage first
   if(isDesktopManaged()&&!isConnectedToDesktopStorage()){
    await openManagedDesktopStorage({silent:true});
+  }else if(!isDesktopManaged()&&serverStorageActive){
+   await saveToServerStorage({silent:true,skipBackup:true});
   }else if(!isDesktopManaged()&&!browserStorageActive){
-   await saveToBrowserStorage({silent:true,skipBackup:true});
+   if(await detectServerStorage())await saveToServerStorage({silent:true,skipBackup:true});
+   else await saveToBrowserStorage({silent:true,skipBackup:true});
   }
   const existingShowIds=new Set(lib.shows.map(s=>s.id));
   const addedShows=[];
@@ -792,11 +969,12 @@
   if(isDesktopManaged()&&desktopHost()?.deduplicateStorage){
    return await desktopHost().deduplicateStorage();
   }
+  if(serverStorageActive)return {deduplicatedFiles:0,removedSidecars:0,prunedVaultFiles:0,freedBytes:0};
   return await optimizeBrowserStorage();
  }
 
  function updateStorageBadge(){
-  const calm=Boolean(isDesktopManaged()&&isConnectedToDesktopStorage()&&isAutoSaveEnabled());
+  const calm=Boolean((isDesktopManaged()&&isConnectedToDesktopStorage()&&isAutoSaveEnabled())||(serverStorageActive&&isAutoSaveEnabled()));
   if(typeof document!=='undefined'&&document.body?.classList){
    document.body.classList.toggle('autosave-calm',calm);
   }
@@ -807,6 +985,9 @@
   if(isDesktopManaged()){
    label.textContent=isConnectedToDesktopStorage()?tr('应用储存'):(appRootDir||rootDir)?.name||tr('离线使用');
    badge.title=managedInfo?.path?tr('储存管理')+' · '+managedInfo.path:tr('储存管理');
+  }else if(serverStorageActive){
+   label.textContent=tr('应用储存');
+   badge.title=tr('储存管理')+' · '+(serverStoragePath||'db');
   }else{
    label.textContent=browserStorageActive?tr('应用储存'):rootDir?rootDir.name:tr('离线使用');
    badge.title=tr('储存管理');
@@ -815,10 +996,13 @@
 
  async function storageManagerDialog(){
   const desktop=isDesktopManaged();
+  const server=(!desktop)&&serverStorageActive;
   let stats=null;
   if(desktop){
    await refreshDesktopStorageInfo();
    stats=await desktopHost().getStorageStats();
+  }else if(server){
+   stats=await getServerStorageStats();
   }else{
    stats=await getBrowserStorageStats();
   }
@@ -844,6 +1028,8 @@
 
   const engineBadge=desktop
    ?`<span class="storage-pill ok">${esc(tr('流式直读 · 去重引擎'))}</span>`
+   :server
+    ?`<span class="storage-pill ok">${esc(tr('服务器 db 目录'))}</span>`
    :stats.engine==='browser-opfs-cas'
     ?`<span class="storage-pill ok">${esc(stats.persisted?tr('OPFS 文件库 · 持久保护'):tr('OPFS 文件库引擎'))}</span>`
     :`<span class="storage-pill">${esc(tr('分库储存引擎'))}</span>`;
@@ -900,9 +1086,9 @@
      <button id="storageOptimize">${esc(optimizeLabel)}</button>
      <button id="storagePruneBackups" ${stats.backupCount<=3?'disabled':''}>${esc(tr('清理旧备份（保留最近 3 份）'))}</button>
      <button id="storagePruneOrphans" ${!orphans.length?'disabled':''}>${esc(tr('清理孤立素材'))}${orphans.length?' ('+orphans.length+')':''}</button>
-     ${!desktop&&stats.saved?`<button id="storageClearBrowser" class="danger">${esc(tr('清空浏览器储存'))}</button>`:''}
+     ${!desktop&&!server&&stats.saved?`<button id="storageClearBrowser" class="danger">${esc(tr('清空浏览器储存'))}</button>`:''}
     </div>
-    <p class="footer-note">${esc(desktop?tr('采用增量保存、磁盘流式直读与内容寻址去重，支持直接管理数小时超长演出与多场剧目；重复素材仅占一份磁盘空间，随时可导出便携分享包或轻量归档包。'):tr('采用分曲目储存与内容寻址去重（支持 OPFS 文件库），避免每次保存重写全剧；如需跨设备同步或长期归档，请随时导出轻量备份 ZIP。'))}</p>
+    <p class="footer-note">${esc(desktop?tr('采用增量保存、磁盘流式直读与内容寻址去重，支持直接管理数小时超长演出与多场剧目；重复素材仅占一份磁盘空间，随时可导出便携分享包或轻量归档包。'):server?tr('演出数据保存在服务器 db 目录（JSON + 媒体），刷新后自动恢复；部署上线时备份该目录即可。'):tr('采用分曲目储存与内容寻址去重（支持 OPFS 文件库），避免每次保存重写全剧；如需跨设备同步或长期归档，请随时导出轻量备份 ZIP。'))}</p>
    </section>
   </div>
   <input id="storageMergeZipInput" type="file" accept=".zip" hidden>`);
@@ -1001,6 +1187,10 @@
     if(desktop){
      for(const rel of orphans)await desktopHost().deletePath(managedInfo.dirId,rel);
      if(desktopHost().deduplicateStorage)await desktopHost().deduplicateStorage();
+    }else if(serverStorageActive){
+     for(const key of orphans){
+      try{await fetch('/api/asset?key='+encodeURIComponent(key),{method:'DELETE'});}catch{}
+     }
     }else{
      for(const key of orphans)await idbDelete('assetIndex',key);
      await optimizeBrowserStorage();
@@ -1051,6 +1241,7 @@
   isDesktopManaged,
   isConnectedToManagedStorage,
   isBrowserStorageActive:()=>browserStorageActive,
+  isServerStorageActive:()=>serverStorageActive,
   isAutoSaveEnabled,
   setAutoSaveEnabled,
   scheduleAutoSave,
@@ -1058,8 +1249,11 @@
   openManagedDesktopStorage,
   saveToManagedStorage,
   saveToBrowserStorage,
+  saveToServerStorage,
   loadBrowserStorage,
+  loadServerStorage,
   getBrowserStorageStats,
+  getServerStorageStats,
   mergeZipIntoManagedStorage,
   mergeExtractedDesktopZip,
   optimizeStorage,
